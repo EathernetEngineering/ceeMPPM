@@ -19,25 +19,13 @@ cmake_minimum_required(VERSION 4.0)
 project(MultiPPM LANGUAGES C CXX VERSION 1.0.0)
 
 option(CEE_BUILD_TESTS "Build tests" OFF)
-option(CEE_USE_ASAN "Bulild with address sanitizer" OFF)
-option(CEE_USE_TRACY "Bulild with profiling" OFF)
-option(CEE_BUILD_TRACY_PROFILER "Bulild Tracy profiler" OFF)
-
-if (CEE_USE_TRACY)
-	add_compile_definitions(CEE_PROFILER_ENABLE=1)
-	set(TRACY_ENABLE ON)
-endif()
+option(CEE_USE_ADDRESS_SANITIZER "Bulild with address sanitizer" OFF)
 
 enable_testing()
 
-set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-
 include(cmake/Dependencies.cmake)
 
-add_subdirectory(ceeCore)
-add_subdirectory(profiler)
 add_subdirectory(platform)
-add_subdirectory(gui)
 add_subdirectory(mppm)
 add_subdirectory(application)
 

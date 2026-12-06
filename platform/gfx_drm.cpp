@@ -17,7 +17,6 @@
  */
 
 #include <gfx_drm.h>
-#include <log.h>
 #include <config.h>
 
 #include <cee/core/except.h>
@@ -49,8 +48,8 @@ static void destroyUserDataCallback(gbm_bo *, void *data)
 
 namespace cee {
 namespace platform {
-	DRMGraphicsContext::DRMGraphicsContext(GfxContextType ctxType, Logger logger)
-	 : GraphicsContext(ctxType, logger), m_EglDisplay(EGL_NO_DISPLAY),
+	DRMGraphicsContext::DRMGraphicsContext(GfxContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel)
+	 : GraphicsContext(ctxType, logDispatcher, logLevel), m_EglDisplay(EGL_NO_DISPLAY),
 	   m_EglContext(EGL_NO_CONTEXT), m_EglSurface(EGL_NO_SURFACE)
 	{
 		memset(&m_DRMDisplay, 0, sizeof(m_DRMDisplay));
@@ -70,7 +69,7 @@ namespace platform {
 		ChooseDRMDevice();
 		ChooseConnector();
 		ChooseConnectorMode();
-		debug(logger(), "Chose connector 0x{:X}, {}x{}@{}Hz",
+		m_Logger.Debug("Chose connector 0x{:X}, {}x{}@{}Hz",
 			m_DRMDisplay.connectorId,
 			m_DRMDisplay.connectorMode->hdisplay,
 			m_DRMDisplay.connectorMode->vdisplay,
@@ -78,8 +77,8 @@ namespace platform {
 
 		m_FB.device = gbm_create_device(m_DRMDisplay.fd);
 		if (!m_FB.device) {
-			error(logger(), "Failed to create gbm device");
-			throw core::InternalError("Failed to create gbm device");
+			m_Logger.Error("Failed to create gbm device");
+			throw core::SystemError("Failed to create gbm device");
 		}
 		CreateGBMSurface();
 
@@ -87,24 +86,24 @@ namespace platform {
 		m_EglDisplay = eglGetPlatformDisplayEXT(EGL_PLATFORM_GBM_KHR, (void *)m_FB.device, NULL);
 
 		if (m_EglDisplay == EGL_NO_DISPLAY) {
-			error(logger(), "Failed to get platform EGLDisplay");
-			throw core::InternalError("Failed to get platform EGLDisplay");
+			m_Logger.Error("Failed to get platform EGLDisplay");
+			throw core::SystemError("Failed to get platform EGLDisplay");
 		}
 
 		EGLint major, minor;
 		if (!(result = eglInitialize(m_EglDisplay, &major, &minor))) {
-			error(logger(), "Failed to initialize EGL");
-			throw core::InternalError("Failed to initialize EGL");
+			m_Logger.Error("Failed to initialize EGL");
+			throw core::SystemError("Failed to initialize EGL");
 		}
 
 		gladLoaderLoadEGL(m_EglDisplay);
-		debug(logger(), "Loaded EGL {}.{}:", major, minor);
-		debug(logger(), "\tVENDOR: {}", eglQueryString(m_EglDisplay, EGL_VENDOR));
-		debug(logger(), "\tDISPLAY: {:X}", (uint64_t)m_EglDisplay);
+		m_Logger.Debug("Loaded EGL {}.{}:", major, minor);
+		m_Logger.Debug("\tVENDOR: {}", eglQueryString(m_EglDisplay, EGL_VENDOR));
+		m_Logger.Debug("\tDISPLAY: {:X}", (uint64_t)m_EglDisplay);
 
 		if (!(result = eglBindAPI(EGL_OPENGL_ES_API))) {
-			error(logger(), "Failed to bind EGL OpenGL API");
-			throw core::InternalError("Failed to bind EGL OpenGL API");
+			m_Logger.Error("Failed to bind EGL OpenGL API");
+			throw core::SystemError("Failed to bind EGL OpenGL API");
 		}
 
 		static const EGLint contextAttribs[] = {
@@ -125,8 +124,8 @@ namespace platform {
 
 		m_EglContext = eglCreateContext(m_EglDisplay, m_EglConfig, EGL_NO_CONTEXT, contextAttribs);
 		if (m_EglContext == EGL_NO_CONTEXT) {
-			error(logger(), "Failed to create EGL context: 0x{:X}", eglGetError());
-			throw core::InternalError("Failed to create EGL context");
+			m_Logger.Error("Failed to create EGL context: 0x{:X}", eglGetError());
+			throw core::SystemError("Failed to create EGL context");
 		}
 
 		m_EglSurface = eglCreatePlatformWindowSurfaceEXT(m_EglDisplay,
@@ -135,26 +134,26 @@ namespace platform {
 				NULL);
 
 		if (m_EglSurface == EGL_NO_SURFACE) {
-			error(logger(), "Failed to create EGL surface: 0x{:X}", eglGetError());
-			throw core::InternalError("Failed to create EGL surface");
+			m_Logger.Error("Failed to create EGL surface: 0x{:X}", eglGetError());
+			throw core::SystemError("Failed to create EGL surface");
 		}
 
 		if (!eglMakeCurrent(m_EglDisplay, m_EglSurface, m_EglSurface, m_EglContext)) {
-			error(logger(), "Failed to make context current: 0x{:X}", eglGetError());
-			throw core::InternalError("Failed to make context current");
+			m_Logger.Error("Failed to make context current: 0x{:X}", eglGetError());
+			throw core::SystemError("Failed to make context current");
 		}
 
 		int glVersion;
 
 		if ((glVersion = gladLoaderLoadGLES2()) == 0) {
-			error(logger(), "Failed to load OpenGL ES");
-			throw core::InternalError("Failed to load OpenGL ES");
+			m_Logger.Error("Failed to load OpenGL ES");
+			throw core::SystemError("Failed to load OpenGL ES");
 		}
 
-		debug(logger(), "Loaded OpenGL {}.{}", GLAD_VERSION_MAJOR(glVersion), GLAD_VERSION_MINOR(glVersion));
-		debug(logger(), "\tVersion: {}", this->GetVersionString());
-		debug(logger(), "\tShading Langauge Version: {}", this->GetShadingVersionString());
-		debug(logger(), "\tRenderer: {}", (const char *)glGetString(GL_RENDERER));
+		m_Logger.Debug("Loaded OpenGL {}.{}", GLAD_VERSION_MAJOR(glVersion), GLAD_VERSION_MINOR(glVersion));
+		m_Logger.Debug("\tVersion: {}", this->GetVersionString());
+		m_Logger.Debug("\tShading Langauge Version: {}", this->GetShadingVersionString());
+		m_Logger.Debug("\tRenderer: {}", (const char *)glGetString(GL_RENDERER));
 
 		glClearColor(.0f, .0f, .0f, .0f);
 		glClear(GL_COLOR_BUFFER_BIT);
@@ -172,16 +171,16 @@ namespace platform {
 				m_DRMDisplay.connectorMode);
 
 		if (result) {
-			trace(logger(), "drmModeSetCrtc: {}", strerror(errno));
+			m_Logger.Trace("drmModeSetCrtc: {}", strerror(errno));
 			result = drmIsMaster(m_DRMDisplay.fd);
 			if (!result) {
-				trace(logger(), "Attempting to set drm master...");
+				m_Logger.Trace("Attempting to set drm master...");
 				result = drmSetMaster(m_DRMDisplay.fd);
 				if (result < 0 || !drmIsMaster(m_DRMDisplay.fd)) {
-					error(logger(), "... Fail");
-					throw core::InternalError("Failed to set drm master");
+					m_Logger.Error("... Fail");
+					throw core::SystemError("Failed to set drm master");
 				}
-				trace(logger(), "... Success");
+				m_Logger.Trace("... Success");
 
 				result = drmModeSetCrtc(m_DRMDisplay.fd,
 									 m_DRMDisplay.crtcId,
@@ -191,18 +190,17 @@ namespace platform {
 									 1,
 									 m_DRMDisplay.connectorMode);
 				if (result < 0) {
-					trace(logger(), "drmModeSetCrtc: {}", strerror(errno));
-					throw core::InternalError("Unable to set crtc");
+					m_Logger.Trace("drmModeSetCrtc: {}", strerror(errno));
+					throw core::SystemError("Unable to set crtc");
 				}
-				trace(logger(), "Crtc set");
+				m_Logger.Trace("Crtc set");
 			} else {
-				error(logger(), "Unable to set crtc");
-				throw core::InternalError("Unable to set crtc");
+				m_Logger.Error("Unable to set crtc");
+				throw core::SystemError("Unable to set crtc");
 			}
 		}
 
 		DRMPageFlip();
-
 		GBMReleaseBuffer();
 	}
 
@@ -232,8 +230,8 @@ namespace platform {
 	void DRMGraphicsContext::SwapBuffers()
 	{
 		if (eglSwapBuffers(m_EglDisplay, m_EglSurface) != GL_TRUE) {
-			error(logger(), "eglSwapBuffers failed: 0x{:X}", eglGetError());
-			throw core::InternalError("eglSwapBuffers failed");
+			m_Logger.Error("eglSwapBuffers failed: 0x{:X}", eglGetError());
+			throw core::SystemError("eglSwapBuffers failed");
 		}
 		
 		GBMPageFlip();
@@ -249,8 +247,8 @@ namespace platform {
 
 		countDevices = drmGetDevices2(0, devices, MAX_DRM_DEVICES);
 		if (countDevices < 0) {
-			error(logger(), "drmGetDevices2 failed ({}): {}", -countDevices, strerror(-countDevices));
-			throw core::InternalError("drmGetDevices2 failed");
+			m_Logger.Error("drmGetDevices2 failed ({}): {}", -countDevices, strerror(-countDevices));
+			throw core::SystemError("drmGetDevices2 failed");
 		}
 
 		for (int i = 0; i < countDevices; i++) {
@@ -267,10 +265,10 @@ namespace platform {
 
 			m_DRMDisplay.resources = drmModeGetResources(m_DRMDisplay.fd);
 			if (m_DRMDisplay.resources) {
-				trace(logger(), "Using device {}", device->nodes[DRM_NODE_PRIMARY]);
+				m_Logger.Trace("Using device {}", device->nodes[DRM_NODE_PRIMARY]);
 				break;
 			} else {
-				warn(logger(), "drmModeGetResources failed");
+				m_Logger.Warning("drmModeGetResources failed");
 			}
 
 			close(m_DRMDisplay.fd);
@@ -279,32 +277,34 @@ namespace platform {
 		drmFreeDevices(devices, countDevices);
 
 		if (m_DRMDisplay.fd < 0) {
-			error(logger(), "No drm device found!");
-			throw core::InternalError("No drm device found");
+			m_Logger.Error("No drm device found!");
+			throw core::SystemError("No drm device found");
 		}
 
 		m_DRMDisplay.eventContext.version = 2;
-		m_DRMDisplay.eventContext.page_flip_handler = [](int, uint32_t, uint32_t, uint32_t, void* data){ *((int*)data) = 0; };
+		m_DRMDisplay.eventContext.page_flip_handler = [](int, uint32_t, uint32_t, uint32_t, void* data){
+			*((int*)data) = 0;
+		};
 	}
 
 	void DRMGraphicsContext::ChooseConnector()
 	{
 		if (m_DRMDisplay.connectorId) {
 			if (m_DRMDisplay.connectorId >= static_cast<uint32_t>(m_DRMDisplay.resources->count_connectors)) {
-				error(logger(), "Provided connector ID invlalid. Given {}. connector count: {}",
+				m_Logger.Error("Provided connector ID invlalid. Given {}. connector count: {}",
 						m_DRMDisplay.connectorId, m_DRMDisplay.resources->count_connectors);
-				throw core::InternalError("Provided connector ID invlalid");
+				throw core::SystemError("Provided connector ID invlalid");
 			}
 
 			m_DRMDisplay.connector = drmModeGetConnector(m_DRMDisplay.fd, m_DRMDisplay.resources->connectors[m_DRMDisplay.connectorId]);
 			if (m_DRMDisplay.connector == NULL) {
-				error(logger(), "Provided m_DRMDisplay.connector ID invlalid");
-				throw core::InternalError("Provided connector ID invlalid");
+				m_Logger.Error("Provided m_DRMDisplay.connector ID invlalid");
+				throw core::SystemError("Provided connector ID invlalid");
 			}
 			if (m_DRMDisplay.connector->connection != DRM_MODE_CONNECTED) {
-				error(logger(), "Provided m_DRMDisplay.connector ID is not connected");
+				m_Logger.Error("Provided m_DRMDisplay.connector ID is not connected");
 				drmModeFreeConnector(m_DRMDisplay.connector);
-				throw core::InternalError("Provided connector ID is not connected");
+				throw core::SystemError("Provided connector ID is not connected");
 			}
 			return;
 		}
@@ -321,7 +321,7 @@ namespace platform {
 			m_DRMDisplay.connector = NULL;
 		}
 		if (m_DRMDisplay.connector == NULL)
-			throw core::InternalError("No connected connector found");
+			throw core::SystemError("No connected connector found");
 	}
 
 	int DRMGraphicsContext::ChooseCrtcForEncoder(const drmModeEncoder *encoder) const
@@ -375,8 +375,8 @@ namespace platform {
 		}
 
 		if (!m_DRMDisplay.connectorMode) {
-			error(logger(), "No valid mode found for connector!");
-			throw core::InternalError("No valid mode found for connector");
+			m_Logger.Error("No valid mode found for connector!");
+			throw core::SystemError("No valid mode found for connector");
 		}
 
 		m_DRMDisplay.width = m_DRMDisplay.connectorMode->hdisplay;
@@ -398,8 +398,8 @@ namespace platform {
 		} else {
 			int crtcId = ChooseCrtcForConnector(m_DRMDisplay.connector);
 			if (crtcId == -1) {
-				error(logger(), "No crtc found!");
-				throw core::InternalError("No crtc found");
+				m_Logger.Error("No crtc found!");
+				throw core::SystemError("No crtc found");
 			}
 			m_DRMDisplay.crtcId = crtcId;
 		}
@@ -420,12 +420,12 @@ namespace platform {
 		int waitingForFlip = 1, result = -1;
 		fd_set fds;
 		if ((result = drmModePageFlip(m_DRMDisplay.fd, m_DRMDisplay.crtcId, m_FB.fboId, DRM_MODE_PAGE_FLIP_EVENT, &waitingForFlip))) {
-			trace(logger(), "drmModePageFlip: {}", strerror(errno));
-			trace(logger(), "Drm page flipped failed, releasing buffer");
+			m_Logger.Trace("drmModePageFlip: {}", strerror(errno));
+			m_Logger.Trace("Drm page flipped failed, releasing buffer");
 
 			drmModeRmFB(m_DRMDisplay.fd, m_FB.fboId);
 			GBMReleaseBuffer();
-			throw core::InternalError("Page flip failed");
+			throw core::SystemError("Page flip failed");
 		}
 
 		while (waitingForFlip) {
@@ -435,7 +435,7 @@ namespace platform {
 			result = select(m_DRMDisplay.fd + 1, &fds, NULL, NULL, NULL);
 			if (result < 0) {
 			} else if (result == 0) {
-				warn(logger(), "select timeout");
+				m_Logger.Warning("select timeout");
 				return;
 			} else {
 				drmHandleEvent(m_DRMDisplay.fd, &m_DRMDisplay.eventContext);
@@ -458,7 +458,7 @@ namespace platform {
 
 		fbInfo = reinterpret_cast<gbmFbInfo *>(calloc(1, sizeof(gbmFbInfo)));
 		if (!fbInfo)
-			throw core::InternalError("Failed to allocate framebuffer info");
+			throw core::SystemError("Failed to allocate framebuffer info");
 
 		m_FB.fbo = m_FB.bbo;
 		m_FB.fboId = 0;
@@ -486,7 +486,7 @@ namespace platform {
 		}
 		if (modifiers[0] && (modifiers[0] != DRM_FORMAT_MOD_INVALID)) { 
 			flags = DRM_MODE_FB_MODIFIERS;
-				trace(logger(), "drmModeAddFB2WithModifiers with modifiers: %llu", modifiers[0]);
+				m_Logger.Trace("drmModeAddFB2WithModifiers with modifiers: %llu", modifiers[0]);
 		}
 
 		result = drmModeAddFB2WithModifiers(fd,
@@ -499,7 +499,7 @@ namespace platform {
 
 		if (result)  {
 			if (flags)
-				trace(logger(), "drmModeAddFB2WithModifiers failed: %s", strerror(errno));
+				m_Logger.Trace("drmModeAddFB2WithModifiers failed: %s", strerror(errno));
 
 			handles[0] = gbm_bo_get_handle(m_FB.bbo).u32;
 			strides[0] = gbm_bo_get_stride(m_FB.bbo);
@@ -517,13 +517,13 @@ namespace platform {
 		}
 
 		if (result) {
-			error(logger(), "Fallback failed: drmModeAddFB2 ({}): {}", errno, strerror(errno));
-			trace(logger(), "\tfd = {}, width = {}, height = {}, format = {}, handle = {}",
+			m_Logger.Error("Fallback failed: drmModeAddFB2 ({}): {}", errno, strerror(errno));
+			m_Logger.Trace("\tfd = {}, width = {}, height = {}, format = {}, handle = {}",
 					fd, m_FB.width, m_FB.height, format, handles[0]);
-			trace(logger(), "\tstride = {}, offset = {}, drmBoId = {}, flags = 0",
+			m_Logger.Trace("\tstride = {}, offset = {}, drmBoId = {}, flags = 0",
 					strides[0], offsets[0], m_FB.fboId);
 			free(fbInfo);
-			throw core::InternalError("Failed to create framebuffer");
+			throw core::SystemError("Failed to create framebuffer");
 		}
 
 		fbInfo->bo = m_FB.bbo;
@@ -546,9 +546,9 @@ namespace platform {
 				GBM_BO_USE_SCANOUT | GBM_BO_USE_RENDERING);
 
 		if (!m_FB.surface) {
-			error(logger(), "Failed to create gbm surface");
+			m_Logger.Error("Failed to create gbm surface");
 			m_OldFBO = nullptr;
-			throw core::InternalError("Failed to create gbm surface");
+			throw core::SystemError("Failed to create gbm surface");
 		}
 	}
 
@@ -572,19 +572,19 @@ namespace platform {
 		int configIndex = -1;
 
 		if (!eglGetConfigs(m_EglDisplay, NULL, 0, &count)) {
-			error(logger(), "No EGL configs to choose from");
-			throw core::InternalError("No EGL configs to choose from");
+			m_Logger.Error("No EGL configs to choose from");
+			throw core::SystemError("No EGL configs to choose from");
 		}
 		configs = (EGLConfig *)(calloc(count, sizeof(*configs)));
 		if (configs == NULL) {
-			error(logger(), "Failed to allocate configs");
-			throw core::InternalError("Failed to allocate configs");
+			m_Logger.Error("Failed to allocate configs");
+			throw core::SystemError("Failed to allocate configs");
 		}
 
 		if (!eglChooseConfig(m_EglDisplay, attribs, configs, count, &matched) || !matched) {
-			error(logger(), "No EGL configs with approprriate attributes");
+			m_Logger.Error("No EGL configs with approprriate attributes");
 			free(configs);
-			core::InternalError("No EGL configs with appropriate attributes");
+			core::SystemError("No EGL configs with appropriate attributes");
 		}
 
 		if (!m_FB.format)
@@ -599,7 +599,7 @@ namespace platform {
 		free(configs);
 
 		if (configIndex == -1) {
-			throw core::InternalError("No EGL config found matching GBM format");
+			throw core::SystemError("No EGL config found matching GBM format");
 		}
 	}
 

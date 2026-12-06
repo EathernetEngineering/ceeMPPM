@@ -19,7 +19,7 @@
 #ifndef CEE_PLATFORM_GFX_H_
 #define CEE_PLATFORM_GFX_H_
 
-#include <cee/core/log.h>
+#include <cee/log/log.h>
 
 #include <memory>
 #include <cstdint>
@@ -36,8 +36,9 @@ namespace platform {
 
 	class GraphicsContext {
 	protected:
-		GraphicsContext(GfxContextType ctxType, Logger logger)
-		 : m_Width(0u), m_Height(0u), m_CtxType(ctxType), m_Logger(logger) {
+		GraphicsContext(GfxContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel)
+		 : m_Width(0u), m_Height(0u), m_Logger("GFX", logDispatcher), m_CtxType(ctxType) {
+			 m_Logger.SetLevel(logLevel);
 		}
 
 	public:
@@ -53,21 +54,18 @@ namespace platform {
 		virtual float GetHDPI() const = 0;
 		virtual float GetVDPI() const = 0;
 		virtual void SwapBuffers() = 0;
-		
+
 		GfxContextType GetContextType() const { return m_CtxType; }
 
 	public:
-		static std::unique_ptr<GraphicsContext> Create(GfxContextType ctxType, Logger logger = nullptr);
-
-	protected:
-		Logger &logger() { return m_Logger; }
+		static std::unique_ptr<GraphicsContext> Create(GfxContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel);
 
 	protected:
 		uint32_t m_Width, m_Height;
+		log::Logger m_Logger;
 
 	private:
 		GfxContextType m_CtxType;
-		Logger m_Logger;
 	};
 }
 }

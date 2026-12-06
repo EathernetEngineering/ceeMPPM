@@ -25,7 +25,7 @@ namespace cee {
 namespace platform {
 	class HwI2CController : public I2CController {
 	protected:
-		HwI2CController(const std::string &file, I2CContextType ctxType, Logger logger);
+		HwI2CController(const std::string &file, I2CContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel);
 
 	public:
 		virtual ~HwI2CController();
@@ -42,7 +42,8 @@ namespace platform {
 	public:
 		friend std::shared_ptr<I2CController> I2CController::Create(const std::string &file,
 				I2CContextType ctxType,
-				Logger logger);
+				log::DispatcherRef logDispatcher,
+				log::Level logLevel);
 	};
 }
 }

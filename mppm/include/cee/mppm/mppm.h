@@ -19,65 +19,66 @@
 #ifndef CEE_MPPM_H_
 #define CEE_MPPM_H_
 
-#include <cee/mppm/event.h>
-
-#include <cee/core/log.h>
+#include <cee/log/log.h>
 
 #include <cee/platform/gfx.h>
 #include <cee/platform/i2c.h>
+#include <cee/platform/input.h>
+
+#include <vips/vips.h>
 
 #include <memory>
 #include <vector>
 
 namespace cee {
-class MPPM {
-public:
-	MPPM(int argc, char *argv[]);
-	~MPPM();
+	class MPPM {
+	public:
+		MPPM(int argc, char *argv[]);
+		~MPPM();
 
-	int Run();
+		int Run();
 
-	static Logger &GetLogger() { return s_Instance->m_Log->GetLogger(); }
+		static log::Logger &GetLogger() { return *s_Instance->m_Logger; }
 
-private:
-	void OnEvent(Event &e);
+	private:
+		void OnEvent(const platform::Event &e);
 
-	void OnKeyPress(KeyDownEvent &e);
-	void OnKeyPress(KeyUpEvent &e);
-	void OnTick(ApplicationTickEvent &e);
-	void OnPageFlip(ApplicationPageFlip &e);
-	void OnExit(ApplicationExitEvent &e);
+		void DisableTerminal();
+		void EnableTerminal();
 
-	void DisableTerminal();
-	void EnableTerminal();
+		void SetSigHandlers();
+		static void SigHandler(int SIG);
 
-	void SetSigHandlers();
-	static void SigHandler(int SIG);
+	private:
+		void ParseCommandLineArgs(int argc, char *argv[]);
+		std::string FindLogFileLocation();
+		void VipsLog(const char *domain, GLogLevelFlags level, const char *message);
 
-private:
-	void ParseCommandLineArgs(int argc, char *argv[]);
+	private:
+		log::Level m_LogLevel;
+		std::string m_LogFile;
+		bool m_Running;
+		log::SinkRef m_StdoutSink;
+		log::SinkRef m_RingbufferSink;
+		log::SinkRef m_FileSink;
+		std::unique_ptr<log::Logger> m_Logger;
+		platform::GfxContextType m_GfxBackend = platform::GfxContextType::PLATFORM_GFX_CONTEXT_NONE;
+		platform::I2CContextType m_I2CBackend = platform::I2CContextType::PLATFORM_I2C_CONTEXT_NONE;
+		std::shared_ptr<platform::I2CController> m_I2CController;
+		std::unique_ptr<platform::PCF8591> m_Adc;
+		std::unique_ptr<platform::GraphicsContext> m_GfxContext;
+		std::unique_ptr<platform::InputManager> m_InputManager;
 
-private:
-	bool m_Running;
-	std::unique_ptr<Log> m_Log;
-	spdlog::level::level_enum m_LogLevel;
-	std::string m_LogFile;
-	platform::GfxContextType m_GfxBackend = platform::GfxContextType::PLATFORM_GFX_CONTEXT_NONE;
-	platform::I2CContextType m_I2CBackend = platform::I2CContextType::PLATFORM_I2C_CONTEXT_NONE;
-	std::shared_ptr<platform::I2CController> m_I2CController;
-	std::unique_ptr<platform::PCF8591> m_Adc;
-	std::unique_ptr<platform::GraphicsContext> m_GfxContext;
+		std::vector<float> m_LeadII;
+		int m_LeadIIPos;
+		std::vector<float> m_Pres;
+		int m_PresPos;
+		std::vector<float> m_Osc;
+		int m_OscPos;
 
-	std::vector<float> m_LeadII;
-	int m_LeadIIPos;
-	std::vector<float> m_Pres;
-	int m_PresPos;
-	std::vector<float> m_Osc;
-	int m_OscPos;
-
-private:
-	static MPPM *s_Instance;
-};
+	private:
+		static MPPM *s_Instance;
+	};
 }
 
 #endif

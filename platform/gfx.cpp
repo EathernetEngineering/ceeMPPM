@@ -20,7 +20,6 @@
 #include <config.h>
 #include <gfx_drm.h>
 #include <gfx_egl_x.h>
-#include <log.h>
 
 #include <stddef.h>
 #include <stdlib.h>
@@ -29,24 +28,33 @@
 
 namespace cee {
 namespace platform {
-	std::unique_ptr<GraphicsContext> GraphicsContext::Create(GfxContextType ctxType, Logger logger) {
+	std::unique_ptr<GraphicsContext> GraphicsContext::Create(GfxContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel) {
 		switch (ctxType) {
 			case GfxContextType::PLATFORM_GFX_CONTEXT_X11:
 #if defined(BUILD_PLATFORM_X11) && BUILD_PLATFORM_X11
-				return std::unique_ptr<X11GraphicsContext>(new X11GraphicsContext(ctxType, logger));
+				return std::unique_ptr<X11GraphicsContext>(new X11GraphicsContext(ctxType, logDispatcher, logLevel));
 #else
-				error(logger, "Cannot use X11 context. Not built in this version");
+				{
+					log::Logger logger("GFX", logDispatcher);
+					logger.Error("Cannot use X11 context. Not built in this version");
+				}
 				return nullptr;
 #endif
 			case GfxContextType::PLATFORM_GFX_CONTEXT_DRM:
 #if defined(BUILD_PLATFORM_DRM) && BUILD_PLATFORM_DRM
-				return std::unique_ptr<DRMGraphicsContext>(new DRMGraphicsContext(ctxType, logger));
+				return std::unique_ptr<DRMGraphicsContext>(new DRMGraphicsContext(ctxType, logDispatcher, logLevel));
 #else
-				error(logger, "Cannot use DRM context. Not built in this version");
+				{
+					log::Logger logger("GFX", logDispatcher);
+					logger.Error("Cannot use DRM context. Not built in this version");
+				}
 				return nullptr;
 #endif
 			default:
-				error(logger, "Invalid graphics backend!");
+				{
+					log::Logger logger("GFX", logDispatcher);
+					logger.Error("Invalid graphics backend!");
+				}
 				return nullptr;
 		}
 	}

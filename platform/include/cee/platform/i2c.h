@@ -20,7 +20,7 @@
 #define CEE_PLATFORM_I2C_H_
 
 #include <cee/core/except.h>
-#include <cee/core/log.h>
+#include <cee/log/log.h>
 
 #include <cstdint>
 #include <memory>
@@ -38,8 +38,9 @@ namespace platform {
 
 	class I2CController {
 	protected:
-		I2CController(I2CContextType ctxtype, Logger logger)
-		 : m_CtxType(ctxtype), m_Logger(logger) {
+		I2CController(I2CContextType ctxtype, log::DispatcherRef logDispatcher, log::Level logLevel)
+		 : m_Logger("I2C", logDispatcher), m_CtxType(ctxtype) {
+			 m_Logger.SetLevel(logLevel);
 		}
 
 	public:
@@ -54,14 +55,14 @@ namespace platform {
 
 		static std::shared_ptr<I2CController> Create(const std::string &file,
 				I2CContextType ctxType,
-				Logger logger = nullptr);
+				log::DispatcherRef logDispatcher,
+				log::Level logLevel);
 
 	protected:
-		Logger &logger() { return m_Logger; }
+		log::Logger m_Logger;
 
 	private:
 		I2CContextType m_CtxType;
-		Logger m_Logger;
 	};
 
 	class PCF8591 {

@@ -42,7 +42,7 @@ function(add_cee_unittest)
 	)
 	target_link_libraries(${target} PRIVATE ${ARG_LIBS})
 	target_link_libraries(${target} PRIVATE GTest::gtest_main)
-	if (CEE_USE_ASAN)
+	if (CEE_USE_ADDRESS_SANITIZER)
 		target_compile_options(${target} PRIVATE -fsanitize=address,leak)
 		target_link_options(${target} PRIVATE -fsanitize=address,leak)
 	endif()
@@ -56,28 +56,4 @@ function(add_cee_unittest)
 	endif()
 	set_property(TARGET ${target} PROPERTY FOLDER "cee tests")
 endfunction()
-
-set(CORE_TEST_SOURCES
-	core_file.cpp
-)
-
-set(FONT_TEST_SOURCES
-	atlas_cache.cpp
-	glyph_cache.cpp
-	font_managment.cpp
-)
-
-add_cee_unittest(
-	TARGET core_utils
-	SRCS ${CORE_TEST_SOURCES}
-	LIBS ceeMPPM
-	INCLUDE_DIRS ${CMAKE_SOURCE_DIR}/ceeCore
-)
-
-add_cee_unittest(
-	TARGET font_lib
-	SRCS ${FONT_TEST_SOURCES}
-	LIBS ceeGUI
-	INCLUDE_DIRS ${CMAKE_SOURCE_DIR}/gui
-)
 

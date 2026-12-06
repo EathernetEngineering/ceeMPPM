@@ -23,10 +23,14 @@ option(BUILD_PLATFORM_X11 "build X11 graphics backend" OFF)
 option(BUILD_PLATFORM_I2C_HW "build I2C hardware backend" ON)
 option(BUILD_PLATFORM_I2C_MOCK "build mock I2C backend" ON)
 
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(LIBEVDEV REQUIRED IMPORTED_TARGET libevdev)
+
 list(APPEND PLATFORM_PRIVATE_INCLUDEDIRS /usr/include ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
 list(APPEND PLATFORM_PUBLIC_INCLUDEDIRS ${CMAKE_CURRENT_SOURCE_DIR}/include /usr/include/libdrm)
 list(APPEND PLATFORM_LIBRARYDIRS /usr/lib)
-list(APPEND PLATFORM_LIBRARIES glad ceeCore)
+list(APPEND PLATFORM_LIBRARIES glad ceeCore xkbcommon PkgConfig::LIBEVDEV fmt::fmt)
+
 
 if (BUILD_PLATFORM_DRM)
 	list(APPEND PLATFORM_LIBRARIES drm gbm)
@@ -38,6 +42,7 @@ endif()
 list(APPEND PLATFORM_SOURCES
 	${CMAKE_CURRENT_SOURCE_DIR}/gfx.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/i2c.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/input.cpp
 )
 
 if (BUILD_PLATFORM_DRM)
@@ -76,12 +81,12 @@ target_link_libraries(ceeMPPMPlatform PUBLIC ${PLATFORM_LIBRARIES})
 
 if (CMAKE_BUILD_TYPE STREQUAL "Debug")
 		target_compile_options(ceeMPPMPlatform PRIVATE -Wall -Wextra -Wno-unused-parameter)
-	if (CEE_USE_ASAN)
+	if (CEE_USE_ADDRESS_SANITIZER)
 		target_compile_options(ceeMPPMPlatform PRIVATE -fsanitize=address,leak)
 		target_link_options(ceeMPPMPlatform INTERFACE -fsanitize=address,leak)
 	endif ()
 else ()
-	if (CEE_USE_ASAN)
+	if (CEE_USE_ADDRESS_SANITIZER)
 		message(WARNING "Building ceeMPPMPlatform with address sanitizer in non-debug build")
 		target_compile_options(ceeMPPMPlatform PRIVATE -fsanitize=address,leak)
 		target_link_options(ceeMPPMPlatform INTERFACE -fsanitize=address,leak)

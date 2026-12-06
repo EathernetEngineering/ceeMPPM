@@ -33,7 +33,7 @@ namespace cee {
 namespace platform {
 	class DRMGraphicsContext : public GraphicsContext {
 		protected:
-			DRMGraphicsContext(GfxContextType ctxType, Logger logger);
+			DRMGraphicsContext(GfxContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel);
 
 		public:
 			virtual ~DRMGraphicsContext();
@@ -98,7 +98,7 @@ namespace platform {
 			int MatchEGLConfigToVisual(EGLConfig configs[], int count) const;
 
 		public:
-			friend std::unique_ptr<GraphicsContext> GraphicsContext::Create(GfxContextType ctxType, Logger logger);
+			friend std::unique_ptr<GraphicsContext> GraphicsContext::Create(GfxContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel);
 	};
 }
 }

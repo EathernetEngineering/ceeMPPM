@@ -16,18 +16,16 @@
 
 cmake_minimum_required(VERSION 4.0)
 
-option(CEE_ENABLE_ASSERTIONS "Allow assertions at runtime" OFF)
-option(CEE_ENABLE_ASSERTIONS_RAISE "Allow assertions at runtime" OFF)
-
 list(APPEND MPPM_PRIVATE_INCLUDEDIRS /usr/include ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
 list(APPEND MPPM_PUBLIC_INCLUDEDIRS /usr/include/libdrm ${CMAKE_CURRENT_SOURCE_DIR}/include
 	${CMAKE_CURRENT_BINARY_DIR}/include)
 list(APPEND MPPM_LIBRARYDIRS /usr/lib)
-list(APPEND MPPM_LIBRARIES m pthread rt asound xkbcommon
-	glad glm::glm spdlog::spdlog ceeMPPMPlatform ceeGUI ceeProfiler)
+list(APPEND MPPM_LIBRARIES m pthread rt asound
+	glad glm::glm PkgConfig::VIPS ceeMPPMPlatform ceeGUI ceeCore)
 
 list(APPEND MPPM_SOURCES
-	${CMAKE_CURRENT_SOURCE_DIR}/input.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/assetManager.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/assetManager/image.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/mppm.cpp
 )
 
@@ -44,17 +42,17 @@ target_link_directories(ceeMPPM PRIVATE ${MPPM_LIBRARYDIRS})
 target_link_libraries(ceeMPPM PUBLIC ${MPPM_LIBRARIES})
 
 if (CMAKE_BUILD_TYPE STREQUAL "Debug")
-		target_compile_options(ceeMPPM PRIVATE -Wall -Wextra -Wno-unused-parameter)
-	if (CEE_USE_ASAN)
-		target_compile_options(ceeMPPM PRIVATE -fsanitize=address,leak)
-		target_link_options(ceeMPPM INTERFACE -fsanitize=address,leak)
-	endif ()
-else ()
-	if (CEE_USE_ASAN)
+	target_compile_options(ceeMPPM PRIVATE -Wall -Wextra -Wno-unused-parameter)
+endif ()
+
+if (CEE_USE_ADDRESS_SANITIZER)
+	if (NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
 		message(WARNING "Building ceeMPPM with address sanitizer in non-debug build")
-		target_compile_options(ceeMPPM PRIVATE -fsanitize=address,leak)
-		target_link_options(ceeMPPM INTERFACE -fsanitize=address,leak)
+	else ()
+		message(INFO "Building ceeMPPM with address sanitizer")
 	endif ()
+	target_compile_options(ceeMPPM PRIVATE -fsanitize=address,leak)
+	target_link_options(ceeMPPM INTERFACE -fsanitize=address,leak)
 endif ()
 
 configure_file(config.h.in "${CMAKE_CURRENT_BINARY_DIR}/include/cee/mppm/config.h" @ONLY)

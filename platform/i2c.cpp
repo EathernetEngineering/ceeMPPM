@@ -18,7 +18,6 @@
 
 #include <cee/platform/i2c.h>
 #include <config.h>
-#include <log.h>
 
 #include <i2c_mock.h>
 #include <i2c_hw.h>
@@ -27,24 +26,34 @@ namespace cee {
 namespace platform {
 	std::shared_ptr<I2CController> I2CController::Create(const std::string &file,
 			I2CContextType ctxType,
-			Logger logger) {
+			log::DispatcherRef logDispatcher,
+			log::Level logLevel) {
 		switch (ctxType) {
 			case I2CContextType::PLATFORM_I2C_CONTEXT_HW:
 #if defined(BUILD_PLATFORM_I2C_HW) && BUILD_PLATFORM_I2C_HW
-				return std::shared_ptr<I2CController>(new HwI2CController(file, ctxType, logger));
+				return std::shared_ptr<I2CController>(new HwI2CController(file, ctxType, logDispatcher, logLevel));
 #else
-				error(logger, "Cannot use I2C hardware context. Not built in this version");
+				{
+					log::Logger logger("I2C", logDispatcher);
+					logger.Error("Cannot use I2C hardware context. Not built in this version");
+				}
 				return nullptr;
 #endif
 			case I2CContextType::PLATFORM_I2C_CONTEXT_MOCK:
 #if defined(BUILD_PLATFORM_I2C_MOCK) && BUILD_PLATFORM_I2C_MOCK
-				return std::shared_ptr<I2CController>(new MockI2CController(file, ctxType, logger));
+				return std::shared_ptr<I2CController>(new MockI2CController(file, ctxType, logDispatcher, logLevel));
 #else
-				error(logger, "Cannot use mock I2C context. Not built in this version");
+				{
+					log::Logger logger("I2C", logDispatcher);
+					logger.Error("Cannot use mock I2C context. Not built in this version");
+				}
 				return nullptr;
 #endif
 			default:
-				error(logger, "Invalid I2C backend!");
+				{
+					log::Logger logger("I2C", logDispatcher);
+					logger.Error("Invalid I2C backend!");
+				}
 				return nullptr;
 		}
 	}

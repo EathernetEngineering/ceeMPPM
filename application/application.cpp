@@ -17,8 +17,7 @@
  */
 
 #include <cee/mppm/mppm.h>
-
-#include <cee/profiler/profiler.h>
+#include <cee/core/profiler.h>
 
 #include <memory>
 

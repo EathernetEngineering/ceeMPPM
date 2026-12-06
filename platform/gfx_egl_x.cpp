@@ -16,24 +16,57 @@
  * with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 #include <gfx_egl_x.h>
-#include <log.h>
 #include <config.h>
 
 #include <cee/core/except.h>
+
+#include <dlfcn.h>
 
 #include <glad/egl.h>
 #include <glad/gles2.h>
 
 #include <X11/Xlib.h>
+#include <X11/Xutil.h>
+#include <X11/keysym.h>
 
-#include <signal.h>
+#define SHIFT_MASK (1 <<  0)
+#define CAPS_MASK  (1 <<  1)
+#define CTRL_MASK  (1 <<  2)
+#define MOD1_MASK  (1 <<  3)
+#define MOD2_MASK  (1 <<  4)
+#define MOD3_MASK  (1 <<  5)
+#define MOD4_MASK  (1 <<  6)
+#define MOD5_MASK  (1 <<  7)
 
 namespace cee {
 namespace platform {
-	X11GraphicsContext::X11GraphicsContext(GfxContextType ctxType, Logger logger)
-	 : GraphicsContext(ctxType, logger), m_Display(nullptr), m_Window(0), m_Screen(0), m_WmDeleteAtom(0),
-	   m_EglDisplay(EGL_NO_DISPLAY), m_EglSurface(EGL_NO_SURFACE), m_EglContext(EGL_NO_CONTEXT)
-	{ }
+	constexpr int GetModifiers(int mask) {
+		int mods = 0;
+		if (mask & ShiftMask)
+			mods |= SHIFT_MASK;
+		if (mask & LockMask)
+			mods |= CAPS_MASK;
+		if (mask & ControlMask)
+			mods |= CTRL_MASK;
+		if (mask & Mod1Mask)
+			mods |= MOD1_MASK;
+		if (mask & Mod2Mask)
+			mods |= MOD2_MASK;
+		if (mask & Mod3Mask)
+			mods |= MOD3_MASK;
+		if (mask & Mod4Mask)
+			mods |= MOD4_MASK;
+		if (mask & Mod5Mask)
+			mods |= MOD5_MASK;
+		return mods;
+	}
+
+	X11GraphicsContext::X11GraphicsContext(GfxContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel)
+	 : GraphicsContext(ctxType, logDispatcher, logLevel), m_Display(nullptr), m_Window(0),
+	   m_Screen(0), m_WmDeleteAtom(0), m_HDPI(0.f), m_VDPI(0.f),
+	   m_PointerX(0.f), m_PointerY(0.f), m_EglDisplay(EGL_NO_DISPLAY),
+	   m_EglSurface(EGL_NO_SURFACE), m_EglContext(EGL_NO_CONTEXT) {
+	}
 
 	X11GraphicsContext::~X11GraphicsContext()
 	{
@@ -46,21 +79,24 @@ namespace platform {
 	{
 		m_Display = XOpenDisplay(NULL);
 		if (m_Display == 0) {
-			error(logger(), "Failed to open X display");
+			m_Logger.Error("Failed to open X display");
 			throw core::InternalError("Failed to open X display");
 		}
 
 		m_Screen = DefaultScreen(m_Display);
 
 		if (!gladLoaderLoadEGL(EGL_NO_DISPLAY)) {
-			error(logger(), "EGL loader error");
+			m_Logger.Error("EGL loader error");
 			throw core::InternalError("Failed to load egl function pointers");
 		}
 
 		Window root = RootWindow(m_Display, m_Screen);
 
 		XSetWindowAttributes setWinAttribs;
-		setWinAttribs.event_mask = ExposureMask | StructureNotifyMask;
+		setWinAttribs.event_mask = KeyPressMask | KeyReleaseMask | ButtonPressMask
+			| ButtonReleaseMask | EnterWindowMask | LeaveWindowMask |
+			PointerMotionMask | ExposureMask | StructureNotifyMask |
+			KeymapStateMask | FocusChangeMask;
 		m_Window = XCreateWindow(m_Display, root,
 				0, 0,
 				1280, 720,
@@ -83,11 +119,27 @@ namespace platform {
 
 			m_HDPI = displayWidthPx / (displayWidthMM / 25.4f);
 			m_VDPI = displayHeightPx / (displayHeightMM / 25.4f);
+
+			Window rootRet = 0, childRet = 0;
+			int rootX, rootY, winX, winY;
+			unsigned int mask;
+			bool queryResult = XQueryPointer(m_Display, m_Window,
+					&rootRet, &childRet,
+					&rootX, &rootY, &winX, &winY,
+					&mask);
+
+			if (queryResult) {
+				m_PointerX = winX;
+				m_PointerY = winY;
+				m_PointerVisible = true;
+			} else {
+				m_PointerVisible = false;
+			}
 		}
 
 		m_EglDisplay = eglGetDisplay(reinterpret_cast<EGLNativeDisplayType>(m_Display));
 		if (m_EglDisplay == EGL_NO_DISPLAY) {
-			error(logger(), "Unable to get EGLDisplay from X");
+			m_Logger.Error("Unable to get EGLDisplay from X");
 			XDestroyWindow(m_Display, m_Window);
 			throw core::InternalError("Failed to get EGL display from X");
 		}
@@ -96,14 +148,14 @@ namespace platform {
 
 		EGLint major, minor;
 		if (!eglInitialize(m_EglDisplay, &major, &minor)) {
-			error(logger(), "Failed to initialize EGL");
+			m_Logger.Error("Failed to initialize EGL");
 			XDestroyWindow(m_Display, m_Window);
 			throw core::InternalError("Failed to initialize EGL");
 		}
-		debug(logger(), "Loaded EGL {}.{}", major, minor);
+		m_Logger.Debug("Loaded EGL {}.{}", major, minor);
 
 		if (!gladLoaderLoadEGL(m_EglDisplay)) {
-			error(logger(), "Failed to load EGL");
+			m_Logger.Error("Failed to load EGL");
 			XDestroyWindow(m_Display, m_Window);
 			throw core::InternalError("Failed to load egl function pointers with display");
 		}
@@ -128,7 +180,7 @@ namespace platform {
 				reinterpret_cast<EGLNativeWindowType>(m_Window),
 				NULL);
 		if (m_EglSurface == EGL_NO_SURFACE) {
-			error(logger(), "Failed to create EGL surface");
+			m_Logger.Error("Failed to create EGL surface");
 			XDestroyWindow(m_Display, m_Window);
 			throw core::InternalError("Failed to create EGL surface");
 		}
@@ -143,29 +195,29 @@ namespace platform {
 										EGL_NO_CONTEXT,
 										contextAttribs);
 		if (m_EglContext == EGL_NO_CONTEXT) {
-			error(logger(), "Failed to create EGL context");
+			m_Logger.Error("Failed to create EGL context");
 			XDestroyWindow(m_Display, m_Window);
 			eglDestroySurface(m_EglDisplay, m_EglSurface);
 			throw core::InternalError("Failed to create EGL context");
 		}
 
 		if (!eglMakeCurrent(m_EglDisplay, m_EglSurface, m_EglSurface, m_EglContext)) {
-			error(logger(), "Failed to make EGL context current");
+			m_Logger.Error("Failed to make EGL context current");
 			XDestroyWindow(m_Display, m_Window);
 			eglDestroyContext(m_EglDisplay, m_EglContext);
 			eglDestroySurface(m_EglDisplay, m_EglSurface);
 			throw core::InternalError("Failed to make EGL context current");
-		}	
+		}
 
 		int glVersion;
 		if ((glVersion = gladLoaderLoadGLES2()) == 0) {
-			error(logger(), "Failed to load OpenGL ES");
+			m_Logger.Error("Failed to load OpenGL ES");
 		}
 
-		debug(logger(), "Loaded OpenGL {}.{}", GLAD_VERSION_MAJOR(glVersion), GLAD_VERSION_MINOR(glVersion));
-		debug(logger(), "\tVersion: {}", this->GetVersionString());
-		debug(logger(), "\tShading Language Version: {}", this->GetShadingVersionString());
-		debug(logger(), "\tRenderer: {}", (const char *)glGetString(GL_RENDERER));
+		m_Logger.Debug("Loaded OpenGL {}.{}", GLAD_VERSION_MAJOR(glVersion), GLAD_VERSION_MINOR(glVersion));
+		m_Logger.Debug("\tVersion: {}", this->GetVersionString());
+		m_Logger.Debug("\tShading Language Version: {}", this->GetShadingVersionString());
+		m_Logger.Debug("\tRenderer: {}", (const char *)glGetString(GL_RENDERER));
 
 		glClearColor(0.f, 0.f, 0.f, 1.f);
 		glClear(GL_COLOR_BUFFER_BIT);
@@ -198,7 +250,7 @@ namespace platform {
 	void X11GraphicsContext::SwapBuffers()
 	{
 		if (!eglSwapBuffers(m_EglDisplay, m_EglSurface)) {
-			warn(logger(), "eglSwapBuffers failed: 0x{:X}", glGetError());
+			m_Logger.Warning("eglSwapBuffers failed: 0x{:X}", glGetError());
 			throw core::InternalError("eglSwapBuffers failed");
 		}
 
@@ -207,20 +259,80 @@ namespace platform {
 			XNextEvent(m_Display, &event);
 
 			switch (event.type) {
-				case ConfigureNotify: {
+				case ButtonPress:
+					if (m_MouseButtonDownCallback)
+						m_MouseButtonDownCallback(event.xbutton.button);
+					break;
+
+				case ButtonRelease:
+					if (m_MouseButtonUpCallback)
+						m_MouseButtonUpCallback(event.xbutton.button);
+					break;
+
+				case MotionNotify:
+					m_PointerX = event.xmotion.x;
+					m_PointerY = event.xmotion.y;
+					break;
+
+				case KeyPress: {
+						char str[32];
+						int strLength = sizeof(str)/sizeof(str[0]);
+						KeySym keysym;
+						int charCount = XLookupString(&event.xkey, str, strLength,
+								&keysym, &m_ComposeStatus);
+						if (keysym && m_KeyDownCallback)
+							m_KeyDownCallback(keysym, GetModifiers(event.xkey.state));
+
+						if (charCount > 0 && strlen(str) && m_KeyTypedCallback)
+							m_KeyTypedCallback(keysym, GetModifiers(event.xkey.state), str);
+					} break;
+
+				case KeyRelease:
+					if (m_KeyUpCallback)
+						m_KeyUpCallback(event.xkey.keycode, GetModifiers(event.xkey.state));
+					break;
+
+				case EnterNotify:
+					m_PointerVisible = true;
+					if (m_AppEnterCallback)
+						m_AppEnterCallback();
+					break;
+
+				case LeaveNotify:
+					m_PointerVisible = false;
+					if (m_AppLeaveCallback)
+						m_AppLeaveCallback();
+					break;
+
+				case FocusIn:
+					if (m_AppFocusCallback)
+						m_AppFocusCallback();
+					break;
+
+				case FocusOut:
+					if (m_AppUnfocusCallback)
+						m_AppUnfocusCallback();
+					break;
+
+				case MappingNotify:
+					XRefreshKeyboardMapping(&event.xmapping);
+					break;
+
+				case ConfigureNotify:
 					m_Width = event.xconfigure.width;
 					m_Height = event.xconfigure.height;
-				} break;
+					break;
 
-				case ClientMessage: {
+				case ClientMessage:
 					if ((Atom)event.xclient.data.l[0] == m_WmDeleteAtom) {
-						raise(SIGTRAP);
+						if (m_AppExitCallback)
+							m_AppExitCallback();
 						return;
 					}
-				} break;
+					break;
 
 				default: {
-					// Discard other events
+					// Discard other events for now
 				}
 			}
 		}

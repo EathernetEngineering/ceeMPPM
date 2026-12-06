@@ -1,5 +1,5 @@
 /*
- * ceeGUI
+ * ceeMPPM
  * Copyright (C) 2025 2026 Chloe Eather
  *
  * This program is free software: you can redistribute it and/or modify it under the
@@ -16,42 +16,51 @@
  * with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef CEE_GUI_OBJECT_IMPL_H_
-#define CEE_GUI_OBJECT_IMPL_H_
+#ifndef CEE_MPPM_ASSET_MANAGER_IMAGE_H_
+#define CEE_MPPM_ASSET_MANAGER_IMAGE_H_
 
-#include <cee/gui/object.h>
-
-#include <context.h>
+#include <vips/vips.h>
 
 namespace cee {
-namespace gui {
-	class Object::Impl {
+	class Image {
 	public:
-		Impl(Object &obj);
+		enum class Format {
+			NONE = 0,
+			U8,
+			S8,
+			U16,
+			S16,
+			U32,
+			S32,
+			F32,
+			F64,
+		};
 
-		Size Measure(const Constraints &c);
-		void Arrange(const Rect &rect, const Rect &parentAbsRect);
-		void RenderTree();
-
-		Size GetDesired() const { return m_Desired; }
-		Rect GetRect() const { return m_Rect; }
-		Rect GetAbsoluteRect() const { return m_AbsoluteRect; }
+	protected:
+		Image(const char *path);
 
 	public:
-		std::shared_ptr<Context> ctx;
-		bool m_Enabled = true;
-		bool m_ShouldShow = false;
-		bool m_LayoutStale = true;
-		std::vector<Object *> m_Children;
+		Image(const Image &) = delete;
+		Image &operator=(const Image &) = delete;
+		Image(Image &&other);
+		Image& operator=(Image &&other);
+		~Image();
 
-		Size m_Desired{};
-		Rect m_Rect{};
-		Rect m_AbsoluteRect{};
+		size_t GetWidth() const;
+		size_t GetHeight() const;
+		int GetChannels() const;
+		Format GetFormat() const;
+		int GetChannelSize() const;
+		const void *GetPixels();
+
+		void Swap(Image &other);
 
 	private:
-		Object &obj;
+		VipsImage *m_Image = nullptr;
+
+	public:
+		friend class AssetManager;
 	};
-}
 }
 
 #endif

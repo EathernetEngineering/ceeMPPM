@@ -22,14 +22,31 @@
 #include <cee/platform/gfx.h>
 #include <X11/Xlib.h>
 #include <X11/X.h>
+#include <X11/Xutil.h>
 
 #include <glad/egl.h>
+
+#include <functional>
 
 namespace cee {
 namespace platform {
 	class X11GraphicsContext : public GraphicsContext {
+		public:
+			using MouseButtonDownCallback = std::function<void(uint32_t button)>;
+			using MouseButtonUpCallback = std::function<void(uint32_t button)>;
+			using KeyDownCallback = std::function<void(uint32_t keysym, int mods)>;
+			using KeyTypedCallback = std::function<
+				void(uint32_t keysym, int mods, const std::string &utf8)
+				>;
+			using KeyUpCallback = std::function<void(uint32_t keysym, int mods)>;
+			using AppExitCallback = std::function<void(void)>;
+			using AppEnterCallback = std::function<void(void)>;
+			using AppLeaveCallback = std::function<void(void)>;
+			using AppFocusCallback = std::function<void(void)>;
+			using AppUnfocusCallback = std::function<void(void)>;
+
 		protected:
-			X11GraphicsContext(GfxContextType ctxType, Logger logger);
+			X11GraphicsContext(GfxContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel);
 
 		public:
 			virtual ~X11GraphicsContext();
@@ -43,20 +60,81 @@ namespace platform {
 			virtual float GetVDPI() const override { return m_VDPI; }
 			virtual void SwapBuffers() override;
 
-		protected:
+			bool PointerVisible() const { return m_PointerVisible; }
+			float GetPointerX() const { return m_PointerX; }
+			float GetPointerY() const { return m_PointerY; }
+
+			void SetMouseButtonDownCallback(MouseButtonDownCallback fn) {
+				m_MouseButtonDownCallback = fn;
+			}
+
+			void SetMouseButtonUpCallback(MouseButtonUpCallback fn) {
+				m_MouseButtonUpCallback = fn;
+			}
+
+			void SetKeyDownCallback(KeyDownCallback fn) {
+				m_KeyDownCallback = fn;
+			}
+
+			void SetKeyTypedCallback(KeyTypedCallback fn) {
+				m_KeyTypedCallback = fn;
+			}
+
+			void SetKeyUpCallback(KeyUpCallback fn) {
+				m_KeyUpCallback = fn;
+			}
+
+			void SetExitCallback(AppExitCallback fn) {
+				m_AppExitCallback = fn;
+			}
+
+			void SetEnterCallback(AppEnterCallback fn) {
+				m_AppEnterCallback = fn;
+			}
+
+			void SetLeaveCallback(AppLeaveCallback fn) {
+				m_AppLeaveCallback = fn;
+			}
+
+			void SetFocusCallback(AppFocusCallback fn) {
+				m_AppFocusCallback = fn;
+			}
+
+			void SetUnfocusCallback(AppUnfocusCallback fn) {
+				m_AppUnfocusCallback = fn;
+			}
+
+			Window GetWindow() { return m_Window; }
+
+		private:
 			Display *m_Display;
 			Window m_Window;
 			int m_Screen;
 			Atom m_WmDeleteAtom;
 
-			float m_HDPI = 0.f, m_VDPI = 0.f;
+			float m_HDPI, m_VDPI;
+			float m_PointerX, m_PointerY;
+			bool m_PointerVisible;
 
 			EGLDisplay m_EglDisplay;
 			EGLSurface m_EglSurface;
 			EGLContext m_EglContext;
 
+			XComposeStatus m_ComposeStatus;
+
+			MouseButtonDownCallback m_MouseButtonDownCallback;
+			MouseButtonUpCallback m_MouseButtonUpCallback;
+			KeyDownCallback m_KeyDownCallback;
+			KeyTypedCallback m_KeyTypedCallback;
+			KeyUpCallback m_KeyUpCallback;
+			AppExitCallback m_AppExitCallback;
+			AppEnterCallback m_AppEnterCallback;
+			AppLeaveCallback m_AppLeaveCallback;
+			AppFocusCallback m_AppFocusCallback;
+			AppUnfocusCallback m_AppUnfocusCallback;
+
 		public:
-			friend std::unique_ptr<GraphicsContext> GraphicsContext::Create(GfxContextType ctxType, Logger logger);
+			friend std::unique_ptr<GraphicsContext> GraphicsContext::Create(GfxContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel);
 	};
 }
 }

@@ -25,7 +25,7 @@ namespace cee {
 namespace platform {
 	class MockI2CController : public I2CController {
 	protected:
-		MockI2CController(const std::string &file, I2CContextType ctxType, Logger logger);
+		MockI2CController(const std::string &file, I2CContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel);
 
 	public:
 		virtual ~MockI2CController();
@@ -39,10 +39,13 @@ namespace platform {
 		uint8_t m_PrevAddress;
 		uint8_t m_PrevAdcVal;
 
+		uint8_t m_Ctrl;
+
 	public:
 		friend std::shared_ptr<I2CController> I2CController::Create(const std::string &file,
 				I2CContextType ctxType,
-				Logger logger);
+				log::DispatcherRef logDispatcher,
+				log::Level logLevel);
 	};
 }
 }

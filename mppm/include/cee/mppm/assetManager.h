@@ -1,6 +1,6 @@
 /*
- * ceeCore
- * Copyright (C) 2026 Chloe Eather
+ * ceeMPPM
+ * Copyright (C) 2025 2026 Chloe Eather
  *
  * This program is free software: you can redistribute it and/or modify it under the
  * terms of the GNU General Public License as published by the Free Software
@@ -16,12 +16,26 @@
  * with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <cee/core/files.h>
+#ifndef CEE_MPPM_ASSET_MANAGER_H_
+#define CEE_MPPM_ASSET_MANAGER_H_
 
-#include <gtest/gtest.h>
+#include <assetManager/image.h>
+#include <cee/log/log.h>
 
-TEST(BitmapFile, read) {
-	cee::files::BitmapFile i("./assets/images/smile.bmp", cee::files::FileMode::In);
-	i.Read();
+namespace cee {
+	class AssetManager {
+	public:
+		static void Init(log::DispatcherRef logDispatcher);
+		static void Shutdown();
+
+		static Image OpenImage(const std::string &path);
+
+	private:
+		static bool s_Initialized;
+		static log::LoggerRef s_Logger;
+		static std::vector<std::string> s_SearchPaths;
+	};
 }
+
+#endif
 

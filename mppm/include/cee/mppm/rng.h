@@ -19,7 +19,7 @@
 #ifndef CEE_RNG_H_
 #define CEE_RNG_H_
 
-#include <cee/mppm/log.h>
+#include <cee/log/log.h>
 
 #include <cstdint>
 #include <optional>
@@ -30,14 +30,15 @@
 namespace cee {
 namespace {
 	struct rngImpl {
-		inline static void Init(std::optional<uint64_t> seed = {}) {
+		inline static void Init(std::optional<uint64_t> seed = {}, log::LoggerRef log = nullptr) {
+			logger = log;
 			std::random_device r;
 			s_E = std::mt19937_64(seed.value_or(r()));
 
-			if (s_Initialized) {
-				CEE_CORE_TRACE("RNG already initialized. Calling this function again will cause a seed reset.");
-				CEE_CORE_TRACE("\tCalling this function again will cause a seed reset.");
-				CEE_CORE_TRACE("\tTo avoid this message use cee::rng<T>::ResetSeed().");
+			if (s_Initialized && logger) {
+				logger->Trace("RNG already initialized. Calling this function again will cause a seed reset.");
+				logger->Trace("\tCalling this function again will cause a seed reset.");
+				logger->Trace("\tTo avoid this message use cee::rng<T>::ResetSeed().");
 			}
 
 			s_Initialized = true;
@@ -59,6 +60,7 @@ namespace {
 	private:
 		inline static bool s_Initialized;
 		inline static std::mt19937_64 s_E;
+		inline static log::LoggerRef logger;
 	};
 }
 

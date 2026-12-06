@@ -18,9 +18,6 @@
 
 #include <i2c_hw.h>
 
-#include <format>
-#include <stdexcept>
-
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
@@ -28,8 +25,8 @@
 
 namespace cee {
 namespace platform {
-	HwI2CController::HwI2CController(const std::string &file, I2CContextType ctxType, Logger logger)
-	 : I2CController(ctxType, logger) {
+	HwI2CController::HwI2CController(const std::string &file, I2CContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel)
+	 : I2CController(ctxType, logDispatcher, logLevel) {
 		m_Fd = open(file.c_str(), O_RDWR);
 		if (m_Fd < 0) {
 			throw core::InternalError(fmt::format("I2CController(): Failed to open I2C device {}", file));

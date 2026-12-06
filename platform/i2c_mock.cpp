@@ -17,12 +17,9 @@
  */
 
 #include <i2c_mock.h>
-#include <log.h>
 
 #include <chrono>
 #include <cmath>
-#include <format>
-#include <stdexcept>
 
 namespace cee {
 namespace platform {
@@ -35,16 +32,42 @@ namespace platform {
 		float t = ts.count() / 1000.f;
 
 		float v = 125.f * std::pow(std::sin(t * f), 50.f) +
-			25.f * std::pow(std::sin(t * f - 1), 50.f) +
-			15.f * std::pow(std::sin(t * f + 1), 50.f) -
-			40.f * std::pow(std::sin(t * f - 0.2), 50.f) -
-			15.f * std::pow(std::sin(t * f + 0.4), 50.f) +
+			25.f * std::pow(std::sin(t * f - 1.f), 50.f) +
+			15.f * std::pow(std::sin(t * f + 1.f), 50.f) -
+			40.f * std::pow(std::sin(t * f - 0.2f), 50.f) -
+			15.f * std::pow(std::sin(t * f + 0.4f), 50.f) +
 			20.f;
 		return static_cast<uint8_t>(v);
 	}
 
-	MockI2CController::MockI2CController(const std::string &file, I2CContextType ctxType, Logger logger)
-	 : I2CController(ctxType, logger), m_PrevAddress(0) {
+	static uint8_t NextAdcChan1(float f) {
+		using namespace std::chrono;
+		ts = duration_cast<milliseconds>(steady_clock::now() - g_TimeStart);
+		float t = ts.count() / 1000.f;
+
+		float v = 80.f * std::pow(std::sin(t * f + 0.3f), 10.f) +
+			50.f * std::pow(std::sin(t * f - 0.8f), 2.f);
+		return static_cast<uint8_t>(v);
+	}
+
+	static uint8_t NextAdcChan2(float f) {
+		using namespace std::chrono;
+		ts = duration_cast<milliseconds>(steady_clock::now() - g_TimeStart);
+		float t = ts.count() / 1000.f;
+
+		float v = 80.f * std::pow(std::sin(t * f + 0.3f), 10.f) +
+			50.f * std::pow(std::sin(t * f - 0.8f), 2.f);
+		return static_cast<uint8_t>(v);
+	}
+
+	static uint8_t NextAdcChan3(float f) {
+		(void)f;
+		float v = 0.f;
+		return static_cast<uint8_t>(v);
+	}
+
+	MockI2CController::MockI2CController(const std::string &file, I2CContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel)
+	 : I2CController(ctxType, logDispatcher, logLevel), m_PrevAddress(0) {
 		(void)file;
 	}
 
@@ -66,13 +89,32 @@ namespace platform {
 	ssize_t MockI2CController::Read(void *data, ssize_t count) {
 		if (m_PrevAddress == 0x48 && count == 1) {
 			*reinterpret_cast<uint8_t*>(data) = m_PrevAdcVal;
-			m_PrevAdcVal = NextAdcChan0(2.5f);
+			if ((m_Ctrl & 3) == 0) {
+				m_PrevAdcVal = NextAdcChan0(2.5f);
+			} else if ((m_Ctrl & 3) == 1) {
+				m_PrevAdcVal = NextAdcChan1(2.5f);
+			} else if ((m_Ctrl & 3) == 2) {
+				m_PrevAdcVal = NextAdcChan2(2.5f);
+			} else {
+				m_PrevAdcVal = NextAdcChan3(2.5f);
+			}
+			if (m_Ctrl & (1 << 2)) { // auto increment
+				uint8_t channel = (m_Ctrl + 1) & 3;
+				m_Ctrl = (m_Ctrl & ~3) | channel;
+			}
 			return count;
 		}
 		return 0;
 	}
 
 	ssize_t MockI2CController::Write(const void *data, ssize_t count) {
+		if (count <= 0)
+			return count;
+
+		if (m_PrevAddress == 0x48) {
+			m_Ctrl = reinterpret_cast<const char *>(data)[0];
+		}
+
 		return count;
 	}
 }
