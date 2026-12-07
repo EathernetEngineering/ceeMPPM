@@ -19,7 +19,8 @@
 #ifndef CEE_MPPM_ASSET_MANAGER_IMAGE_H_
 #define CEE_MPPM_ASSET_MANAGER_IMAGE_H_
 
-#include <vips/vips.h>
+#include <glib.h>
+#include <vips/basic.h>
 
 namespace cee {
 	class Image {

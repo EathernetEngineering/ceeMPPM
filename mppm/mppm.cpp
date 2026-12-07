@@ -23,6 +23,7 @@
 #include <cee/core/except.h>
 #include <cee/core/profiler.h>
 #include <cee/gui/box.h>
+#include <cee/gui/button.h>
 #include <cee/gui/gui.h>
 #include <cee/gui/image.h>
 #include <cee/gui/plot.h>
@@ -77,12 +78,12 @@ namespace cee {
 		}
 
 		m_StdoutSink = std::make_shared<log::sinks::ColorStdoutSink<std::mutex>>(m_LogLevel, "[%l][%n]: %v");
-		m_RingbufferSink = std::make_shared<log::sinks::RingBufferSink<std::mutex, 1024>>(m_LogLevel);
+		// m_RingbufferSink = std::make_shared<log::sinks::RingBufferSink<std::mutex, 1024>>(m_LogLevel);
 		m_FileSink = std::make_shared<log::sinks::FileSink<std::mutex>>(m_LogFile, m_LogLevel, "[%l][%n]: %v");
 
 		m_Logger = std::make_unique<log::Logger>("MPPM", log::SinkIList{
 					m_StdoutSink,
-					m_RingbufferSink,
+		//			m_RingbufferSink,
 					m_FileSink
 				});
 		m_Logger->SetLevel(m_LogLevel);
@@ -167,15 +168,14 @@ namespace cee {
 
 		if (gui::InitOpenGL(eglGetProcAddress) < 0)
 			throw core::InternalError("Failed to initialize GUI backend");
-		if (gui::Init(m_Logger->GetDispatcher(), m_LogLevel) < 0)
-			throw core::InternalError("Failed to initialize GUI");
+		m_GUIApplication = std::make_unique<gui::Application>(m_Logger->GetDispatcher(), m_LogLevel);
 
 		glEnable(GL_BLEND);
 		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 	}
 
 	MPPM::~MPPM() {
-		gui::Shutdown();
+		m_GUIApplication.reset();
 		m_InputManager.reset();
 		vips_shutdown();
 		m_GfxContext->Shutdown();
@@ -187,29 +187,30 @@ namespace cee {
 	int MPPM::Run() {
 		SetSigHandlers();
 
-		auto root = gui::CreateObject<gui::Box>();
-		auto vbox = gui::CreateObject<gui::Box>();
-		auto line1Box = gui::CreateObject<gui::Box>();
-		auto line1GraphBox = gui::CreateObject<gui::Box>();
-		auto line1TextBox = gui::CreateObject<gui::Box>();
-		auto line1Plot = gui::CreateObject<gui::Plot>(
+		auto root = gui::Object::Create<gui::Box>();
+		auto vbox = gui::Object::Create<gui::Box>();
+		auto line1Box = gui::Object::Create<gui::Box>();
+		auto line1GraphBox = gui::Object::Create<gui::Box>();
+		auto line1TextBox = gui::Object::Create<gui::Box>();
+		auto line1Plot = gui::Object::Create<gui::Plot>(
 				gui::Color{ 0.1f, 1.0f, 0.1f, 1.0f });
-		auto line1Num = gui::CreateObject<gui::Text>("167", 48,
+		auto line1Num = gui::Object::Create<gui::Text>("167", 48,
 				gui::Color{ 0.1f, 1.0f, 0.1f, 1.0f });
-		auto line2Box = gui::CreateObject<gui::Box>();
-		auto line2GraphBox = gui::CreateObject<gui::Box>();
-		auto line2TextBox = gui::CreateObject<gui::Box>();
-		auto line2Plot = gui::CreateObject<gui::Plot>(
+		auto line2Box = gui::Object::Create<gui::Box>();
+		auto line2GraphBox = gui::Object::Create<gui::Box>();
+		auto line2TextBox = gui::Object::Create<gui::Box>();
+		auto line2Plot = gui::Object::Create<gui::Plot>(
 				gui::Color{ 1.0f, 0.1f, 0.1f, 1.0f });
-		auto line2Num = gui::CreateObject<gui::Text>("78/41", 48,
+		auto line2Num = gui::Object::Create<gui::Text>("78/41", 48,
 				gui::Color{ 1.0f, 0.1f, 0.1f, 1.0f });
-		auto line3Box = gui::CreateObject<gui::Box>();
-		auto line3GraphBox = gui::CreateObject<gui::Box>();
-		auto line3TextBox = gui::CreateObject<gui::Box>();
-		auto line3Plot = gui::CreateObject<gui::Plot>(
+		auto line3Box = gui::Object::Create<gui::Box>();
+		auto line3GraphBox = gui::Object::Create<gui::Box>();
+		auto line3TextBox = gui::Object::Create<gui::Box>();
+		auto line3Plot = gui::Object::Create<gui::Plot>(
 				gui::Color{ 0.5f, 0.2f, 0.2f, 1.0f });
-		auto line3Num = gui::CreateObject<gui::Text>("(7)", 48,
+		auto line3Num = gui::Object::Create<gui::Text>("(7)", 48,
 				gui::Color{ 0.5f, 0.2f, 0.2f, 1.0f });
+		auto button = gui::Object::Create<gui::Button>(70.f, 20.f);
 
 		{
 			PROFILE_SCOPE("Setup GUI");
@@ -223,7 +224,7 @@ namespace cee {
 
 			root->SetDebugName("root");
 			root->SetStackDirection(gui::Box::StackDirection::Horizontal);
-			gui::SetRootNode(root.get());
+			m_GUIApplication->SetRoot(root);
 
 			vbox->SetDebugName("vbox");
 			line1Box->SetDebugName("line1Box");
@@ -241,6 +242,7 @@ namespace cee {
 			line3TextBox->SetDebugName("line3TextBox");
 			line3Plot->SetDebugName("line3Graph");
 			line3Num->SetDebugName("line3Num");
+			button->SetDebugName("button");
 			
 			vbox->SetStackDirection(gui::Box::StackDirection::Vertical);
 			line1Box->SetStackDirection(gui::Box::StackDirection::Horizontal);
@@ -270,29 +272,35 @@ namespace cee {
 			line2Plot->SetLineBreakWidth(10);
 			line3Plot->SetLineBreakWidth(10);
 
+			button->SetCallback([](std::shared_ptr<const gui::Object> obj){
+				s_Instance->GetLogger().Info("Button pressed: {}", obj->GetDebugName());
+			});
+
 			line1Plot->Show(true);
 			line1Num->Show(true);
 			line2Plot->Show(true);
 			line2Num->Show(true);
 			line3Plot->Show(true);
 			line3Num->Show(true);
+			button->Show(true);
 
-			root->AddChild(vbox.get());
-			vbox->AddChild(line1Box.get());
-			line1Box->AddChild(line1GraphBox.get());
-			line1Box->AddChild(line1TextBox.get());
-			line1GraphBox->AddChild(line1Plot.get());
-			line1TextBox->AddChild(line1Num.get());
-			vbox->AddChild(line2Box.get());
-			line2Box->AddChild(line2GraphBox.get());
-			line2Box->AddChild(line2TextBox.get());
-			line2GraphBox->AddChild(line2Plot.get());
-			line2TextBox->AddChild(line2Num.get());
-			vbox->AddChild(line3Box.get());
-			line3Box->AddChild(line3GraphBox.get());
-			line3Box->AddChild(line3TextBox.get());
-			line3GraphBox->AddChild(line3Plot.get());
-			line3TextBox->AddChild(line3Num.get());
+			root->AddChild(vbox);
+			vbox->AddChild(line1Box);
+			line1Box->AddChild(line1GraphBox);
+			line1Box->AddChild(line1TextBox);
+			line1GraphBox->AddChild(line1Plot);
+			line1TextBox->AddChild(line1Num);
+			vbox->AddChild(line2Box);
+			line2Box->AddChild(line2GraphBox);
+			line2Box->AddChild(line2TextBox);
+			line2GraphBox->AddChild(line2Plot);
+			line2TextBox->AddChild(line2Num);
+			vbox->AddChild(line3Box);
+			line3Box->AddChild(line3GraphBox);
+			line3Box->AddChild(line3TextBox);
+			line3GraphBox->AddChild(line3Plot);
+			line3TextBox->AddChild(line3Num);
+			vbox->AddChild(button);
 		}
 
 		std::chrono::time_point start = std::chrono::high_resolution_clock::now();
@@ -316,9 +324,9 @@ namespace cee {
 			glClear(GL_COLOR_BUFFER_BIT);
 			glViewport(0, 0, windowWidth, windowHeight);
 
-			gui::BeginFrame({ windowWidth, windowHeight });
-			gui::Render({ windowWidth, windowHeight });
-			gui::EndFrame();
+			m_GUIApplication->BeginFrame({ 0.f, 0.f, windowWidth, windowHeight });
+			m_GUIApplication->Render({ 0.f, 0.f, windowWidth, windowHeight });
+			m_GUIApplication->EndFrame();
 
 			m_InputManager->DrawCursor();
 			m_GfxContext->SwapBuffers();
@@ -363,22 +371,28 @@ namespace cee {
 
 	void MPPM::OnEvent(const platform::Event &e) {
 		std::visit(platform::EventVisitor{
-				[](const platform::event::MouseMoved &e){
-					gui::MouseMovedEvent guiEvent(e.x, e.y);
-					gui::OnEvent(guiEvent);
+				[this](const platform::event::MouseMoved &e){
+					gui::MouseMovedEvent guiEvent(m_InputManager->GetCursorX(), m_InputManager->GetCursorY());
+					m_GUIApplication->OnEvent(guiEvent);
 				},
-				[](const platform::event::MouseMovedAbs &e){},
-				[](const platform::event::MouseButtonDown &e){
-					gui::MouseButtonDownEvent guiEvent(static_cast<gui::MouseButton>(e.button));
-					gui::OnEvent(guiEvent);
+				[this](const platform::event::MouseMovedAbs &e){
+					gui::MouseMovedEvent guiEvent(m_InputManager->GetCursorX(), m_InputManager->GetCursorY());
+					m_GUIApplication->OnEvent(guiEvent);
 				},
-				[](const platform::event::MouseButtonUp &e){
-					gui::MouseButtonUpEvent guiEvent(static_cast<gui::MouseButton>(e.button));
-					gui::OnEvent(guiEvent);
+				[this](const platform::event::MouseButtonDown &e){
+					gui::MouseButtonDownEvent guiEvent(static_cast<gui::MouseButton>(e.button),
+							m_InputManager->GetCursorX(), m_InputManager->GetCursorY());
+					m_GUIApplication->OnEvent(guiEvent);
 				},
-				[](const platform::event::MouseScrolled &e){
-					gui::MouseScrolledEvent guiEvent(e.x, e.y);
-					gui::OnEvent(guiEvent);
+				[this](const platform::event::MouseButtonUp &e){
+					gui::MouseButtonUpEvent guiEvent(static_cast<gui::MouseButton>(e.button),
+							m_InputManager->GetCursorX(), m_InputManager->GetCursorY());
+					m_GUIApplication->OnEvent(guiEvent);
+				},
+				[this](const platform::event::MouseScrolled &e){
+					gui::MouseScrolledEvent guiEvent(e.x, e.y,
+							m_InputManager->GetCursorX(), m_InputManager->GetCursorY());
+					m_GUIApplication->OnEvent(guiEvent);
 				},
 				[this](const platform::event::KeyDown &e){
 					if (e.keycode == XKB_KEY_q || e.keycode == XKB_KEY_Q) {
@@ -386,20 +400,20 @@ namespace cee {
 						m_Running = false;
 					} else {
 						gui::KeyDownEvent guiEvent(static_cast<gui::Key>(e.keycode));
-						gui::OnEvent(guiEvent);
+						m_GUIApplication->OnEvent(guiEvent);
 					}
 				},
-				[](const platform::event::KeyTyped &e){
+				[this](const platform::event::KeyTyped &e){
 					gui::KeyTypedEvent guiEvent(static_cast<gui::Key>(e.keycode));
-					gui::OnEvent(guiEvent);
+					m_GUIApplication->OnEvent(guiEvent);
 				},
-				[](const platform::event::KeyUp &e){
+				[this](const platform::event::KeyUp &e){
 					gui::KeyUpEvent guiEvent(static_cast<gui::Key>(e.keycode));
-					gui::OnEvent(guiEvent);
+					m_GUIApplication->OnEvent(guiEvent);
 				},
-				[](const platform::event::KeyRepeat &e){
+				[this](const platform::event::KeyRepeat &e){
 					gui::KeyRepeatEvent guiEvent(static_cast<gui::Key>(e.keycode), 0);
-					gui::OnEvent(guiEvent);
+					m_GUIApplication->OnEvent(guiEvent);
 				},
 				[this](const platform::event::ApplicationExit &e){
 					m_Running = false;

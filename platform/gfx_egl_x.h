@@ -32,6 +32,7 @@ namespace cee {
 namespace platform {
 	class X11GraphicsContext : public GraphicsContext {
 		public:
+			using MouseMovedCallback = std::function<void(int x, int y)>;
 			using MouseButtonDownCallback = std::function<void(uint32_t button)>;
 			using MouseButtonUpCallback = std::function<void(uint32_t button)>;
 			using KeyDownCallback = std::function<void(uint32_t keysym, int mods)>;
@@ -63,6 +64,10 @@ namespace platform {
 			bool PointerVisible() const { return m_PointerVisible; }
 			float GetPointerX() const { return m_PointerX; }
 			float GetPointerY() const { return m_PointerY; }
+
+			void SetMouseMovedCallback(MouseMovedCallback fn) {
+				m_MouseMovedCallback = fn;
+			}
 
 			void SetMouseButtonDownCallback(MouseButtonDownCallback fn) {
 				m_MouseButtonDownCallback = fn;
@@ -122,6 +127,7 @@ namespace platform {
 
 			XComposeStatus m_ComposeStatus;
 
+			MouseMovedCallback m_MouseMovedCallback;
 			MouseButtonDownCallback m_MouseButtonDownCallback;
 			MouseButtonUpCallback m_MouseButtonUpCallback;
 			KeyDownCallback m_KeyDownCallback;

@@ -67,7 +67,7 @@ namespace platform {
 		struct MouseMovedAbs {
 			EventSource source;
 			int32_t x, y;
-			int32_t min, max;
+			int32_t xMin, xMax, yMmin, yMax;
 		};
 
 		struct MouseButtonDown {

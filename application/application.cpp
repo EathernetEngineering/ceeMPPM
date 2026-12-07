@@ -24,13 +24,24 @@
 #include <cstdlib>
 
 int main(int argc, char **argv) {
-	std::unique_ptr<cee::MPPM> app(nullptr);
+	std::unique_ptr<cee::MPPM> app{ nullptr };
 	try {
 		PROFILE_SCOPE("Application initialization");
 		app = std::make_unique<cee::MPPM>(argc, argv);
-	} catch(const std::runtime_error& e) {
-		fprintf(stderr, "!!! FATAL: Caught initialization exception:\n");
+	} catch(const std::runtime_error &e) {
+		fprintf(stderr, "!!! FATAL: Caught initialization exception: ");
 		fprintf(stderr, "%s\n", e.what());
+		fflush(stderr);
+		std::exit(EXIT_FAILURE);
+	} catch(const std::logic_error &e) {
+		fprintf(stderr, "!!! FATAL: Caught initialization logic error: ");
+		fprintf(stderr, "%s\n", e.what());
+		fflush(stderr);
+		std::exit(EXIT_FAILURE);
+	} catch (const std::exception &e) {
+		fprintf(stderr, "!!! FATAL: Caught initialization exception: ");
+		fprintf(stderr, "%s\n", e.what());
+		fflush(stderr);
 		std::exit(EXIT_FAILURE);
 	}
 
@@ -38,13 +49,20 @@ int main(int argc, char **argv) {
 	try {
 		PROFILE_SCOPE("Run");
 		ret = app->Run();
-	} catch(const std::runtime_error& e) {
-		fprintf(stderr, "!!! FATAL: Caught runtime exception\n");
+	} catch(const std::runtime_error &e) {
+		fprintf(stderr, "!!! FATAL: Caught runtime exception: ");
 		fprintf(stderr, "%s\n", e.what());
+		fflush(stderr);
 		ret = EXIT_FAILURE;
-	} catch(const std::logic_error& e) {
-		fprintf(stderr, "!!! FATAL: Caught logic error\n");
+	} catch(const std::logic_error &e) {
+		fprintf(stderr, "!!! FATAL: Caught logic error: ");
 		fprintf(stderr, "%s\n", e.what());
+		fflush(stderr);
+		ret = EXIT_FAILURE;
+	} catch (const std::exception &e) {
+		fprintf(stderr, "!!! FATAL: Caught other exception: ");
+		fprintf(stderr, "%s\n", e.what());
+		fflush(stderr);
 		ret = EXIT_FAILURE;
 	}
 	app.reset();

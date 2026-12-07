@@ -272,6 +272,8 @@ namespace platform {
 				case MotionNotify:
 					m_PointerX = event.xmotion.x;
 					m_PointerY = event.xmotion.y;
+					if (m_MouseMovedCallback)
+						m_MouseMovedCallback(m_PointerX, m_PointerY);
 					break;
 
 				case KeyPress: {

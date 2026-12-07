@@ -246,6 +246,10 @@ namespace platform {
 				m_GraphicsContext->GetContextType() == GfxContextType::PLATFORM_GFX_CONTEXT_X11) {
 #if BUILD_PLATFORM_X11
 			auto &window = dynamic_cast<X11GraphicsContext &>(*m_GraphicsContext);
+			window.SetMouseMovedCallback([this, &window](int x, int y){
+						s_Events.Enqueue(event::MouseMovedAbs{ event::EventSource::Window,
+								x, y, 0, window.GetWidth(), 0, window.GetHeight() });
+					});
 			window.SetMouseButtonDownCallback([this](uint32_t button){
 						s_Events.Enqueue(event::MouseButtonDown{ event::EventSource::Window,
 								button });
@@ -294,6 +298,7 @@ namespace platform {
 				m_GraphicsContext->GetContextType() == GfxContextType::PLATFORM_GFX_CONTEXT_X11) {
 #if BUILD_PLATFORM_X11
 			auto &window = dynamic_cast<X11GraphicsContext &>(*m_GraphicsContext);
+			window.SetMouseMovedCallback({});
 			window.SetMouseButtonDownCallback({});
 			window.SetMouseButtonUpCallback({});
 			window.SetKeyDownCallback({});
@@ -752,13 +757,15 @@ namespace platform {
 				SetCursorX(m_Cursor.availableX * ((event.value - dev.absXMin) /
 							(dev.absXMax - dev.absXMin)));
 				s_Events.Enqueue(MouseMovedAbs{ EventSource::Evdev, event.value, 0,
-						static_cast<int32_t>(dev.absXMin), static_cast<int32_t>(dev.absXMax) });
+						static_cast<int32_t>(dev.absXMin), static_cast<int32_t>(dev.absXMax),
+						static_cast<int32_t>(dev.absYMin), static_cast<int32_t>(dev.absYMax) });
 				break;
 
 			case ABS_Y:
 				SetCursorY(m_Cursor.availableY * ((event.value - dev.absYMin) /
 								(dev.absYMax - dev.absYMin)));
 				s_Events.Enqueue(MouseMovedAbs{ EventSource::Evdev, 0, event.value,
+						static_cast<int32_t>(dev.absXMin), static_cast<int32_t>(dev.absXMax),
 						static_cast<int32_t>(dev.absYMin), static_cast<int32_t>(dev.absYMax) });
 			}
 		}

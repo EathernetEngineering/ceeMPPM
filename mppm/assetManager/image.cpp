@@ -19,6 +19,8 @@
 #include <assetManager/image.h>
 #include <cee/core/except.h>
 
+#include <vips/vips.h>
+
 namespace cee {
 	Image::Image(const char *path) {
 		m_Image = vips_image_new_from_file(path, NULL);

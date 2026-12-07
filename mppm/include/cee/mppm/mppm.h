@@ -19,13 +19,13 @@
 #ifndef CEE_MPPM_H_
 #define CEE_MPPM_H_
 
+#include <cee/gui/gui.h>
 #include <cee/log/log.h>
-
 #include <cee/platform/gfx.h>
 #include <cee/platform/i2c.h>
 #include <cee/platform/input.h>
 
-#include <vips/vips.h>
+#include <glib.h>
 
 #include <memory>
 #include <vector>
@@ -68,6 +68,7 @@ namespace cee {
 		std::unique_ptr<platform::PCF8591> m_Adc;
 		std::unique_ptr<platform::GraphicsContext> m_GfxContext;
 		std::unique_ptr<platform::InputManager> m_InputManager;
+		std::unique_ptr<gui::Application> m_GUIApplication;
 
 		std::vector<float> m_LeadII;
 		int m_LeadIIPos;
