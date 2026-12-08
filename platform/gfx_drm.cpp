@@ -229,7 +229,7 @@ namespace platform {
 		return reinterpret_cast<const char *>(glGetString(GL_SHADING_LANGUAGE_VERSION));
 	}
 
-	void DRMGraphicsContext::SwapBuffers()
+	void DRMGraphicsContext::APISwapBuffers()
 	{
 		if (eglSwapBuffers(m_EglDisplay, m_EglSurface) != GL_TRUE) {
 			m_Logger.Error("eglSwapBuffers failed: 0x{:X}", eglGetError());
@@ -361,20 +361,31 @@ namespace platform {
 
 	void DRMGraphicsContext::ChooseConnectorMode()
 	{
-		int area;
+		int area = 0, preferredArea = 0;
+		drmModeModeInfo *preferredMode = nullptr;
+		drmModeModeInfo *largestMode = nullptr;
+		m_DRMDisplay.connectorMode = nullptr;
+
 		for (int i = 0; i < m_DRMDisplay.connector->count_modes; i++) {
 			drmModeModeInfo *currentMode = &m_DRMDisplay.connector->modes[i];
 
+			int64_t currentArea = currentMode->hdisplay * currentMode->vdisplay;
 			if (currentMode->type & DRM_MODE_TYPE_PREFERRED) {
-				m_DRMDisplay.connectorMode = currentMode;
-				break;
+				if (currentArea > preferredArea) {
+					preferredMode = currentMode;
+					preferredArea = currentArea;
+				}
 			}
-			int currentArea = currentMode->hdisplay * currentMode->vdisplay;
 			if (currentArea > area) {
-				m_DRMDisplay.connectorMode = currentMode;
+				largestMode = currentMode;
 				area = currentArea;
 			}
 		}
+
+		if (preferredMode)
+			m_DRMDisplay.connectorMode = preferredMode;
+		else if (largestMode)
+			m_DRMDisplay.connectorMode = largestMode;
 
 		if (!m_DRMDisplay.connectorMode) {
 			m_Logger.Error("No valid mode found for connector!");

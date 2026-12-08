@@ -49,13 +49,19 @@ namespace platform {
 
 		virtual const char* GetVersionString() const = 0;
 		virtual const char* GetShadingVersionString() const = 0;
+		virtual void *GetApi() = 0;
 		virtual int GetWidth() const { return m_Width; }
 		virtual int GetHeight() const { return m_Height; }
 		virtual float GetHDPI() const = 0;
 		virtual float GetVDPI() const = 0;
-		virtual void SwapBuffers() = 0;
+		void SwapBuffers();
+
+		void Capture();
 
 		GfxContextType GetContextType() const { return m_CtxType; }
+
+	protected:
+		virtual void APISwapBuffers() = 0;
 
 	public:
 		static std::unique_ptr<GraphicsContext> Create(GfxContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel);

@@ -249,7 +249,7 @@ namespace platform {
 		return reinterpret_cast<const char *>(glGetString(GL_SHADING_LANGUAGE_VERSION));
 	}
 
-	void X11GraphicsContext::SwapBuffers()
+	void X11GraphicsContext::APISwapBuffers()
 	{
 		if (!eglSwapBuffers(m_EglDisplay, m_EglSurface)) {
 			m_Logger.Warning("eglSwapBuffers failed: 0x{:X}", glGetError());

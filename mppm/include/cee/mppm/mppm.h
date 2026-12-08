@@ -41,6 +41,7 @@ namespace cee {
 		static log::Logger &GetLogger() { return *s_Instance->m_Logger; }
 
 	private:
+		void Capture();
 		void OnEvent(const platform::Event &e);
 
 		void DisableTerminal();

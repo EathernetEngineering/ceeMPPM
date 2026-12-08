@@ -32,73 +32,76 @@
 namespace cee {
 namespace platform {
 	class DRMGraphicsContext : public GraphicsContext {
-		protected:
-			DRMGraphicsContext(GfxContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel);
+	protected:
+		DRMGraphicsContext(GfxContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel);
 
-		public:
-			virtual ~DRMGraphicsContext();
+	public:
+		virtual ~DRMGraphicsContext();
 
-			virtual void Init() override;
-			virtual void Shutdown() override;
+		virtual void Init() override;
+		virtual void Shutdown() override;
 
-			virtual const char* GetVersionString() const override;
-			virtual const char* GetShadingVersionString() const override;
-			virtual float GetHDPI() const override { return m_DRMDisplay.m_HDPI; }
-			virtual float GetVDPI() const override { return m_DRMDisplay.m_VDPI; }
-			virtual void SwapBuffers() override;
+		virtual const char* GetVersionString() const override;
+		virtual const char* GetShadingVersionString() const override;
+		virtual void *GetApi() override { return m_EglContext; }
+		virtual float GetHDPI() const override { return m_DRMDisplay.m_HDPI; }
+		virtual float GetVDPI() const override { return m_DRMDisplay.m_VDPI; }
 
-		protected:
-			EGLDisplay m_EglDisplay;
-			EGLConfig m_EglConfig;
-			EGLContext m_EglContext;
-			EGLSurface m_EglSurface;
+	protected:
+		virtual void APISwapBuffers() override;
 
-			struct display {
-				int fd;
-				drmModeRes *resources;
-				drmModeConnector *connector;
-				drmModeEncoder *encoder;
-				drmModeModeInfo *connectorMode;
-				uint32_t connectorId;
-				uint32_t crtcIndex;
-				uint32_t crtcId;
-				drmEventContext eventContext;
+	protected:
+		EGLDisplay m_EglDisplay;
+		EGLConfig m_EglConfig;
+		EGLContext m_EglContext;
+		EGLSurface m_EglSurface;
 
-				int width, height;
-				float m_HDPI, m_VDPI;
-			} m_DRMDisplay;
+		struct display {
+			int fd;
+			drmModeRes *resources;
+			drmModeConnector *connector;
+			drmModeEncoder *encoder;
+			drmModeModeInfo *connectorMode;
+			uint32_t connectorId;
+			uint32_t crtcIndex;
+			uint32_t crtcId;
+			drmEventContext eventContext;
 
-			struct GBMFramebuffer {
-				gbm_device *device;;
-				gbm_surface *surface;;
-				gbm_bo *fbo;
-				gbm_bo *bbo;
-				uint32_t fboId;
+			int width, height;
+			float m_HDPI, m_VDPI;
+		} m_DRMDisplay;
 
-				int width, height;
-				uint32_t format;
-			} m_FB;
+		struct GBMFramebuffer {
+			gbm_device *device;;
+			gbm_surface *surface;;
+			gbm_bo *fbo;
+			gbm_bo *bbo;
+			uint32_t fboId;
 
-			gbm_bo *m_OldFBO;
+			int width, height;
+			uint32_t format;
+		} m_FB;
 
-		protected:
-			void ChooseDRMDevice();
-			void ChooseConnector();
-			int ChooseCrtcForEncoder(const drmModeEncoder *encoder) const;
-			int ChooseCrtcForConnector(const drmModeConnector *connector) const;
-			void ChooseConnectorMode();
-			void DRMPageFlip();
-			void GetDRMModeID();
+		gbm_bo *m_OldFBO;
 
-			void CreateGBMSurface();
-			void GBMPageFlip();
-			void GBMReleaseBuffer();
+	protected:
+		void ChooseDRMDevice();
+		void ChooseConnector();
+		int ChooseCrtcForEncoder(const drmModeEncoder *encoder) const;
+		int ChooseCrtcForConnector(const drmModeConnector *connector) const;
+		void ChooseConnectorMode();
+		void DRMPageFlip();
+		void GetDRMModeID();
 
-			void ChooseEGLConfig(EGLint attribs[]);
-			int MatchEGLConfigToVisual(EGLConfig configs[], int count) const;
+		void CreateGBMSurface();
+		void GBMPageFlip();
+		void GBMReleaseBuffer();
 
-		public:
-			friend std::unique_ptr<GraphicsContext> GraphicsContext::Create(GfxContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel);
+		void ChooseEGLConfig(EGLint attribs[]);
+		int MatchEGLConfigToVisual(EGLConfig configs[], int count) const;
+
+	public:
+		friend std::unique_ptr<GraphicsContext> GraphicsContext::Create(GfxContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel);
 	};
 }
 }

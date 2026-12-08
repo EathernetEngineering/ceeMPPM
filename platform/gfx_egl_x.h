@@ -31,116 +31,119 @@
 namespace cee {
 namespace platform {
 	class X11GraphicsContext : public GraphicsContext {
-		public:
-			using MouseMovedCallback = std::function<void(int x, int y)>;
-			using MouseButtonDownCallback = std::function<void(uint32_t button)>;
-			using MouseButtonUpCallback = std::function<void(uint32_t button)>;
-			using KeyDownCallback = std::function<void(uint32_t keysym, int mods)>;
-			using KeyTypedCallback = std::function<
-				void(uint32_t keysym, int mods, const std::string &utf8)
-				>;
-			using KeyUpCallback = std::function<void(uint32_t keysym, int mods)>;
-			using AppExitCallback = std::function<void(void)>;
-			using AppEnterCallback = std::function<void(void)>;
-			using AppLeaveCallback = std::function<void(void)>;
-			using AppFocusCallback = std::function<void(void)>;
-			using AppUnfocusCallback = std::function<void(void)>;
+	public:
+		using MouseMovedCallback = std::function<void(int x, int y)>;
+		using MouseButtonDownCallback = std::function<void(uint32_t button)>;
+		using MouseButtonUpCallback = std::function<void(uint32_t button)>;
+		using KeyDownCallback = std::function<void(uint32_t keysym, int mods)>;
+		using KeyTypedCallback = std::function<
+			void(uint32_t keysym, int mods, const std::string &utf8)
+			>;
+		using KeyUpCallback = std::function<void(uint32_t keysym, int mods)>;
+		using AppExitCallback = std::function<void(void)>;
+		using AppEnterCallback = std::function<void(void)>;
+		using AppLeaveCallback = std::function<void(void)>;
+		using AppFocusCallback = std::function<void(void)>;
+		using AppUnfocusCallback = std::function<void(void)>;
 
-		protected:
-			X11GraphicsContext(GfxContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel);
+	protected:
+		X11GraphicsContext(GfxContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel);
 
-		public:
-			virtual ~X11GraphicsContext();
+	public:
+		virtual ~X11GraphicsContext();
 
-			virtual void Init() override;
-			virtual void Shutdown() override;
+		virtual void Init() override;
+		virtual void Shutdown() override;
 
-			virtual const char* GetVersionString() const override;
-			virtual const char* GetShadingVersionString() const override;
-			virtual float GetHDPI() const override { return m_HDPI; }
-			virtual float GetVDPI() const override { return m_VDPI; }
-			virtual void SwapBuffers() override;
+		virtual const char* GetVersionString() const override;
+		virtual const char* GetShadingVersionString() const override;
+		virtual void *GetApi() override { return m_EglContext; }
+		virtual float GetHDPI() const override { return m_HDPI; }
+		virtual float GetVDPI() const override { return m_VDPI; }
 
-			bool PointerVisible() const { return m_PointerVisible; }
-			float GetPointerX() const { return m_PointerX; }
-			float GetPointerY() const { return m_PointerY; }
+		bool PointerVisible() const { return m_PointerVisible; }
+		float GetPointerX() const { return m_PointerX; }
+		float GetPointerY() const { return m_PointerY; }
 
-			void SetMouseMovedCallback(MouseMovedCallback fn) {
-				m_MouseMovedCallback = fn;
-			}
+		void SetMouseMovedCallback(MouseMovedCallback fn) {
+			m_MouseMovedCallback = fn;
+		}
 
-			void SetMouseButtonDownCallback(MouseButtonDownCallback fn) {
-				m_MouseButtonDownCallback = fn;
-			}
+		void SetMouseButtonDownCallback(MouseButtonDownCallback fn) {
+			m_MouseButtonDownCallback = fn;
+		}
 
-			void SetMouseButtonUpCallback(MouseButtonUpCallback fn) {
-				m_MouseButtonUpCallback = fn;
-			}
+		void SetMouseButtonUpCallback(MouseButtonUpCallback fn) {
+			m_MouseButtonUpCallback = fn;
+		}
 
-			void SetKeyDownCallback(KeyDownCallback fn) {
-				m_KeyDownCallback = fn;
-			}
+		void SetKeyDownCallback(KeyDownCallback fn) {
+			m_KeyDownCallback = fn;
+		}
 
-			void SetKeyTypedCallback(KeyTypedCallback fn) {
-				m_KeyTypedCallback = fn;
-			}
+		void SetKeyTypedCallback(KeyTypedCallback fn) {
+			m_KeyTypedCallback = fn;
+		}
 
-			void SetKeyUpCallback(KeyUpCallback fn) {
-				m_KeyUpCallback = fn;
-			}
+		void SetKeyUpCallback(KeyUpCallback fn) {
+			m_KeyUpCallback = fn;
+		}
 
-			void SetExitCallback(AppExitCallback fn) {
-				m_AppExitCallback = fn;
-			}
+		void SetExitCallback(AppExitCallback fn) {
+			m_AppExitCallback = fn;
+		}
 
-			void SetEnterCallback(AppEnterCallback fn) {
-				m_AppEnterCallback = fn;
-			}
+		void SetEnterCallback(AppEnterCallback fn) {
+			m_AppEnterCallback = fn;
+		}
 
-			void SetLeaveCallback(AppLeaveCallback fn) {
-				m_AppLeaveCallback = fn;
-			}
+		void SetLeaveCallback(AppLeaveCallback fn) {
+			m_AppLeaveCallback = fn;
+		}
 
-			void SetFocusCallback(AppFocusCallback fn) {
-				m_AppFocusCallback = fn;
-			}
+		void SetFocusCallback(AppFocusCallback fn) {
+			m_AppFocusCallback = fn;
+		}
 
-			void SetUnfocusCallback(AppUnfocusCallback fn) {
-				m_AppUnfocusCallback = fn;
-			}
+		void SetUnfocusCallback(AppUnfocusCallback fn) {
+			m_AppUnfocusCallback = fn;
+		}
 
-			Window GetWindow() { return m_Window; }
+		Window GetWindow() { return m_Window; }
 
-		private:
-			Display *m_Display;
-			Window m_Window;
-			int m_Screen;
-			Atom m_WmDeleteAtom;
+	protected:
+		virtual void APISwapBuffers() override;
 
-			float m_HDPI, m_VDPI;
-			float m_PointerX, m_PointerY;
-			bool m_PointerVisible;
+	private:
+		Display *m_Display;
+		Window m_Window;
+		int m_Screen;
+		Atom m_WmDeleteAtom;
 
-			EGLDisplay m_EglDisplay;
-			EGLSurface m_EglSurface;
-			EGLContext m_EglContext;
+		float m_HDPI, m_VDPI;
+		float m_PointerX, m_PointerY;
+		bool m_PointerVisible;
 
-			XComposeStatus m_ComposeStatus;
+		EGLDisplay m_EglDisplay;
+		EGLSurface m_EglSurface;
+		EGLContext m_EglContext;
 
-			MouseMovedCallback m_MouseMovedCallback;
-			MouseButtonDownCallback m_MouseButtonDownCallback;
-			MouseButtonUpCallback m_MouseButtonUpCallback;
-			KeyDownCallback m_KeyDownCallback;
-			KeyTypedCallback m_KeyTypedCallback;
-			KeyUpCallback m_KeyUpCallback;
-			AppExitCallback m_AppExitCallback;
-			AppEnterCallback m_AppEnterCallback;
-			AppLeaveCallback m_AppLeaveCallback;
-			AppFocusCallback m_AppFocusCallback;
-			AppUnfocusCallback m_AppUnfocusCallback;
+		XComposeStatus m_ComposeStatus;
 
-		public:
-			friend std::unique_ptr<GraphicsContext> GraphicsContext::Create(GfxContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel);
+		MouseMovedCallback m_MouseMovedCallback;
+		MouseButtonDownCallback m_MouseButtonDownCallback;
+		MouseButtonUpCallback m_MouseButtonUpCallback;
+		KeyDownCallback m_KeyDownCallback;
+		KeyTypedCallback m_KeyTypedCallback;
+		KeyUpCallback m_KeyUpCallback;
+		AppExitCallback m_AppExitCallback;
+		AppEnterCallback m_AppEnterCallback;
+		AppLeaveCallback m_AppLeaveCallback;
+		AppFocusCallback m_AppFocusCallback;
+		AppUnfocusCallback m_AppUnfocusCallback;
+
+	public:
+		friend std::unique_ptr<GraphicsContext> GraphicsContext::Create(GfxContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel);
 	};
 }
 }

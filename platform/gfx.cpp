@@ -17,6 +17,7 @@
  */
 
 #include <cee/platform/gfx.h>
+#include <rdoc.h>
 
 #if defined(CEE_PLATFORM_BUILD_DRM) && CEE_PLATFORM_BUILD_DRM == 1
 #include <gfx_drm.h>
@@ -27,15 +28,57 @@
 
 namespace cee {
 namespace platform {
+	enum class CaptureStatus {
+		NoRenderDoc,
+		Idle,
+		ShouldCapture,
+		Capturing
+	} static g_CaptureStatus{ CaptureStatus::NoRenderDoc };
+
 	GraphicsContext::GraphicsContext(GfxContextType ctxType,
 			const std::string &loggerName,
 			log::DispatcherRef logDispatcher,
 			log::Level logLevel)
 	 : m_Width(0u), m_Height(0u), m_Logger(loggerName, logDispatcher), m_CtxType(ctxType) {
 		m_Logger.SetLevel(logLevel);
+		int result = rdoc::LoadRenderDoc();
+		if (result == 1) {
+			m_Logger.Info("Successfully loaded RenderDoc API");
+			g_CaptureStatus = CaptureStatus::Idle;
+		} else if (result < 0) {
+			m_Logger.Warning("Failed to load RenderDoc API");
+		}
 	}
 
 	GraphicsContext::~GraphicsContext() {
+	}
+
+	void GraphicsContext::SwapBuffers() {
+		if (g_CaptureStatus  == CaptureStatus::Capturing) {
+			rdoc::EndCapture(GetApi());
+			m_Logger.Debug("Finished capture");
+			g_CaptureStatus = CaptureStatus::Idle;
+		}
+		APISwapBuffers();
+		if (g_CaptureStatus  == CaptureStatus::ShouldCapture) {
+			int result = rdoc::BeginCapture(GetApi());
+			if (result == 1) {
+				m_Logger.Debug("Beginning capture");
+				g_CaptureStatus = CaptureStatus::Capturing;
+			} else if (result == 0) {
+				g_CaptureStatus = CaptureStatus::Idle;
+			} else {
+				m_Logger.Warning("Failed to begin capture");
+				g_CaptureStatus = CaptureStatus::Idle;
+			}
+		}
+	}
+
+	void GraphicsContext::Capture() {
+		if (g_CaptureStatus == CaptureStatus::Idle) {
+			m_Logger.Info("Capture");
+			g_CaptureStatus = CaptureStatus::ShouldCapture;
+		}
 	}
 
 	std::unique_ptr<GraphicsContext> GraphicsContext::Create(GfxContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel) {

@@ -145,6 +145,7 @@ namespace cee {
 			throw core::InternalError("Failed to create I2C interface");
 
 		m_GfxContext->Init();
+
 		m_Adc = std::make_unique<platform::PCF8591>(m_I2CController, 0x48);
 
 		g_log_set_default_handler([](const char *domain,
@@ -212,7 +213,10 @@ namespace cee {
 				gui::Color{ 0.5f, 0.2f, 0.2f, 1.0f });
 		auto line3Num = gui::Object::Create<gui::Text>("(7)", 48,
 				gui::Color{ 0.5f, 0.2f, 0.2f, 1.0f });
-		auto button = gui::Object::Create<gui::Button>(70.f, 20.f);
+		auto button = gui::Object::Create<gui::Button>(70.f, 20.f,
+				gui::HexToColor(0x18C014FF));
+		auto buttonText = gui::Object::Create<gui::Text>("Capture", 11,
+				gui::Color{ 1.0f, 1.1f, 1.0f, 1.0f });
 
 		{
 			PROFILE_SCOPE("Setup GUI");
@@ -244,7 +248,8 @@ namespace cee {
 			line3TextBox->SetDebugName("line3TextBox");
 			line3Plot->SetDebugName("line3Graph");
 			line3Num->SetDebugName("line3Num");
-			button->SetDebugName("button");
+			button->SetDebugName("captureButton");
+			buttonText->SetDebugName("captureText");
 			
 			vbox->SetStackDirection(gui::Box::StackDirection::Vertical);
 			line1Box->SetStackDirection(gui::Box::StackDirection::Horizontal);
@@ -275,7 +280,7 @@ namespace cee {
 			line3Plot->SetLineBreakWidth(10);
 
 			button->SetCallback([](std::shared_ptr<const gui::Object> obj){
-				s_Instance->GetLogger().Info("Button pressed: {}", obj->GetDebugName());
+				s_Instance->Capture();
 			});
 
 			line1Plot->Show(true);
@@ -285,6 +290,7 @@ namespace cee {
 			line3Plot->Show(true);
 			line3Num->Show(true);
 			button->Show(true);
+			buttonText->Show(true);
 
 			root->AddChild(vbox);
 			vbox->AddChild(line1Box);
@@ -303,6 +309,7 @@ namespace cee {
 			line3GraphBox->AddChild(line3Plot);
 			line3TextBox->AddChild(line3Num);
 			vbox->AddChild(button);
+			button->AddChild(buttonText);
 		}
 
 		std::chrono::time_point start = std::chrono::high_resolution_clock::now();
@@ -369,6 +376,10 @@ namespace cee {
 		}
 
 		return EXIT_SUCCESS;
+	}
+
+	void MPPM::Capture() {
+		m_GfxContext->Capture();
 	}
 
 	void MPPM::OnEvent(const platform::Event &e) {
