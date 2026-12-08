@@ -17,10 +17,13 @@
  */
 
 #include <cee/platform/i2c.h>
-#include <config.h>
 
-#include <i2c_mock.h>
+#if defined(CEE_PLATFORM_BUILD_I2C_HW) && CEE_PLATFORM_BUILD_I2C_HW == 1
 #include <i2c_hw.h>
+#endif
+#if defined(CEE_PLATFORM_BUILD_I2C_MOCK) && CEE_PLATFORM_BUILD_I2C_MOCK == 1
+#include <i2c_mock.h>
+#endif
 
 namespace cee {
 namespace platform {
@@ -30,25 +33,25 @@ namespace platform {
 			log::Level logLevel) {
 		switch (ctxType) {
 			case I2CContextType::PLATFORM_I2C_CONTEXT_HW:
-#if defined(BUILD_PLATFORM_I2C_HW) && BUILD_PLATFORM_I2C_HW
+#if defined(CEE_PLATFORM_BUILD_I2C_HW) && CEE_PLATFORM_BUILD_I2C_HW == 1
 				return std::shared_ptr<I2CController>(new HwI2CController(file, ctxType, logDispatcher, logLevel));
-#else
+#endif
 				{
 					log::Logger logger("I2C", logDispatcher);
 					logger.Error("Cannot use I2C hardware context. Not built in this version");
 				}
 				return nullptr;
-#endif
+
 			case I2CContextType::PLATFORM_I2C_CONTEXT_MOCK:
-#if defined(BUILD_PLATFORM_I2C_MOCK) && BUILD_PLATFORM_I2C_MOCK
+#if defined(CEE_PLATFORM_BUILD_I2C_MOCK) && CEE_PLATFORM_BUILD_I2C_MOCK == 1
 				return std::shared_ptr<I2CController>(new MockI2CController(file, ctxType, logDispatcher, logLevel));
-#else
+#endif
 				{
 					log::Logger logger("I2C", logDispatcher);
 					logger.Error("Cannot use mock I2C context. Not built in this version");
 				}
 				return nullptr;
-#endif
+
 			default:
 				{
 					log::Logger logger("I2C", logDispatcher);

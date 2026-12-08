@@ -49,7 +49,7 @@ static void destroyUserDataCallback(gbm_bo *, void *data)
 namespace cee {
 namespace platform {
 	DRMGraphicsContext::DRMGraphicsContext(GfxContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel)
-	 : GraphicsContext(ctxType, logDispatcher, logLevel), m_EglDisplay(EGL_NO_DISPLAY),
+	 : GraphicsContext(ctxType, "DRM Gfx", logDispatcher, logLevel), m_EglDisplay(EGL_NO_DISPLAY),
 	   m_EglContext(EGL_NO_CONTEXT), m_EglSurface(EGL_NO_SURFACE)
 	{
 		memset(&m_DRMDisplay, 0, sizeof(m_DRMDisplay));
@@ -58,8 +58,10 @@ namespace platform {
 
 	DRMGraphicsContext::~DRMGraphicsContext()
 	{
+		m_Logger.Info("Shutting down graphics context");
 		if (m_DRMDisplay.fd > 0)
 			Shutdown();
+		m_Logger.Info("Successfully shut down graphics context");
 	}
 
 	void DRMGraphicsContext::Init()

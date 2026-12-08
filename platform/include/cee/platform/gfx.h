@@ -36,13 +36,13 @@ namespace platform {
 
 	class GraphicsContext {
 	protected:
-		GraphicsContext(GfxContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel)
-		 : m_Width(0u), m_Height(0u), m_Logger("GFX", logDispatcher), m_CtxType(ctxType) {
-			 m_Logger.SetLevel(logLevel);
-		}
+		GraphicsContext(GfxContextType ctxType,
+				const std::string &loggerName,
+				log::DispatcherRef logDispatcher,
+				log::Level logLevel);
 
 	public:
-		virtual ~GraphicsContext() {}
+		virtual ~GraphicsContext();
 
 		virtual void Init() = 0;
 		virtual void Shutdown() = 0;

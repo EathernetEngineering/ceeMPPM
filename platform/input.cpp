@@ -36,10 +36,12 @@
 
 #include <glad/gl.h>
 
+#if CEE_PLATFORM_BUILD_DRM
 #include <libevdev/libevdev.h>
 
 #include <xkbcommon/xkbcommon.h>
 #include <xkbcommon/xkbcommon-compose.h>
+#endif
 
 namespace cee {
 namespace platform {
@@ -51,10 +53,10 @@ namespace platform {
 	struct Device {
 		std::string path;
 		int fd;
-		libevdev *dev;
+		struct libevdev *dev;
 
-		xkb_state *state;
-		xkb_compose_state *composeState;
+		struct xkb_state *state;
+		struct xkb_compose_state *composeState;
 
 		float absXMin, absXMax, absYMin, absYMax;
 		bool hasAbs;
@@ -66,16 +68,17 @@ namespace platform {
 		termios defTerm;
 		termios term;
 
-		xkb_context *xkbContext;
-		xkb_keymap *xkbKeymap;
-		xkb_compose_table *xkbComposeTable;
+		struct xkb_context *xkbContext;
+		struct xkb_keymap *xkbKeymap;
+		struct xkb_compose_table *xkbComposeTable;
 
 		std::vector<Device> devices;
 	};
 
-	constexpr uint32_t EVDEV_OFFSET = 8;
-
 	InputManager *InputManager::s_Instance = nullptr;
+
+#if CEE_PLATFORM_BUILD_DRM
+	constexpr uint32_t EVDEV_OFFSET = 8;
 
 	static bool IsKeyboard(Device &dev) {
 		if (libevdev_has_event_type(dev.dev, EV_KEY)) {
@@ -197,13 +200,11 @@ namespace platform {
 
 		return size;
 	}
+#endif
 
 	InputManager::InputManager(GraphicsContext *gfxContext, log::DispatcherRef logDispatcher)
 	 : m_Logger("Input", logDispatcher), m_GraphicsContext(gfxContext) {
 		int ret;
-		nfds_t i;
-		uint64_t numIncludes = 0;
-		const char* includes[64];
 
 		m_Logger.SetLevel(log::Level::Trace);
 
@@ -220,6 +221,10 @@ namespace platform {
 		m_Impl->term.c_lflag &= ~(ECHO | ICANON);
 		tcsetattr(fileno(stdin), TCSANOW, &m_Impl->term);
 
+#if CEE_PLATFORM_BUILD_DRM
+		nfds_t i;
+		uint64_t numIncludes = 0;
+		const char* includes[64];
 		m_Impl->xkbComposeTable = nullptr;
 		
 		m_Impl->xkbContext = xkb_context_new(XKB_CONTEXT_NO_DEFAULT_INCLUDES);
@@ -241,10 +246,11 @@ namespace platform {
 		m_Impl->xkbKeymap = xkb_keymap_new_from_names(m_Impl->xkbContext, nullptr, XKB_KEYMAP_COMPILE_NO_FLAGS);
 		if (m_Impl->xkbKeymap == nullptr)
 			throw core::SystemError("Failed to compile keymap");
+#endif
 
 		if (m_GraphicsContext &&
 				m_GraphicsContext->GetContextType() == GfxContextType::PLATFORM_GFX_CONTEXT_X11) {
-#if BUILD_PLATFORM_X11
+#if CEE_PLATFORM_BUILD_X11
 			auto &window = dynamic_cast<X11GraphicsContext &>(*m_GraphicsContext);
 			window.SetMouseMovedCallback([this, &window](int x, int y){
 						s_Events.Enqueue(event::MouseMovedAbs{ event::EventSource::Window,
@@ -285,6 +291,8 @@ namespace platform {
 			window.SetUnfocusCallback([this](){
 						s_Events.Enqueue(event::ApplicationUnfocus{ event::EventSource::Window });
 					});
+#else
+			m_Logger.Warning("Unable to set window event callbacks");
 #endif
 		} else {
 			ret = GetDevices();
@@ -296,7 +304,7 @@ namespace platform {
 	InputManager::~InputManager() {
 		if (m_GraphicsContext &&
 				m_GraphicsContext->GetContextType() == GfxContextType::PLATFORM_GFX_CONTEXT_X11) {
-#if BUILD_PLATFORM_X11
+#if CEE_PLATFORM_BUILD_X11
 			auto &window = dynamic_cast<X11GraphicsContext &>(*m_GraphicsContext);
 			window.SetMouseMovedCallback({});
 			window.SetMouseButtonDownCallback({});
@@ -307,6 +315,7 @@ namespace platform {
 			m_Cursor.visible = false;
 #endif
 		} else {
+#if CEE_PLATFORM_BUILD_DRM
 			for (auto &dev : m_Impl->devices) {
 				libevdev_free(dev.dev);
 				if (dev.composeState)
@@ -316,11 +325,14 @@ namespace platform {
 				close(dev.fd);
 			}
 			m_Impl->devices.clear();
+#endif
 		}
 
+#if CEE_PLATFORM_BUILD_DRM
 		xkb_compose_table_unref(m_Impl->xkbComposeTable);
 		xkb_keymap_unref(m_Impl->xkbKeymap);
 		xkb_context_unref(m_Impl->xkbContext);
+#endif
 
 		tcsetattr(fileno(stdin), 0, &m_Impl->defTerm);
 	}
@@ -330,13 +342,14 @@ namespace platform {
 		m_Height = m_GraphicsContext->GetHeight();
 		if (m_GraphicsContext &&
 				m_GraphicsContext->GetContextType() == GfxContextType::PLATFORM_GFX_CONTEXT_X11) {
-#if BUILD_PLATFORM_X11
+#if CEE_PLATFORM_BUILD_X11
 			auto &window = dynamic_cast<X11GraphicsContext &>(*m_GraphicsContext);
 			m_Cursor.visible = window.PointerVisible();
 			m_Cursor.x = window.GetPointerX();
 			m_Cursor.y = window.GetPointerY();
 #endif
 		} else {
+#if CEE_PLATFORM_BUILD_DRM
 			for (auto dev : m_Impl->devices) {
 				while (libevdev_has_event_pending(dev.dev)) {
 					input_event event;
@@ -353,6 +366,7 @@ namespace platform {
 					}
 				}
 			}
+#endif
 		}
 	}
 
@@ -403,6 +417,7 @@ namespace platform {
 	}
 
 	int InputManager::GetDevices() {
+#if CEE_PLATFORM_BUILD_DRM
 		int ret = 0, nents = 0;
 		dirent **ents;
 
@@ -435,9 +450,13 @@ namespace platform {
 		free(ents);
 
 		return 0;
+#else
+		return -1;
+#endif
 	}
 
 	int InputManager::NewDevice(const char *name) {
+#if CEE_PLATFORM_BUILD_DRM
 		xkb_state *state;
 		xkb_compose_state *composeState = nullptr;
 		Device device;
@@ -490,6 +509,10 @@ namespace platform {
 	err_fd:
 		close(device.fd);
 		return ret;
+#else
+		(void)name;
+		return -1;
+#endif
 	}
 
 	void InputManager::InitDrmCursor(const void *pixels) {
@@ -715,6 +738,7 @@ namespace platform {
 
 	void InputManager::HandleEvdevMouseEvent(const struct Device &dev,
 			const struct input_event &event) {
+#if CEE_PLATFORM_BUILD_DRM
 		using namespace event;
 
 		switch (event.type) {
@@ -769,9 +793,11 @@ namespace platform {
 						static_cast<int32_t>(dev.absYMin), static_cast<int32_t>(dev.absYMax) });
 			}
 		}
+#endif
 	}
 
 	void InputManager::HandleEvdevKeyboardEvent(const struct Device &dev, const struct input_event &event) {
+#if CEE_PLATFORM_BUILD_DRM
 		using namespace event;
 
 		xkb_keymap *keymap = xkb_state_get_keymap(dev.state);
@@ -809,6 +835,7 @@ namespace platform {
 				}
 			}
 		}
+#endif
 	}
 }
 }

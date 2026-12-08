@@ -98,9 +98,13 @@ namespace cee {
 	}
 
 	void AssetManager::Shutdown() {
-		if (s_Logger)
-			s_Logger.reset();
 		s_Initialized = false;
+		s_SearchPaths.clear();
+		s_SearchPaths.shrink_to_fit();
+		if (s_Logger) {
+			s_Logger->Info("Asset manager successfully shut down");
+			s_Logger.reset();
+		}
 	}
 
 	Image AssetManager::OpenImage(const std::string &path) {

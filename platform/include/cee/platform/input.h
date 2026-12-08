@@ -262,7 +262,6 @@ namespace platform {
 			uint32_t uProj, uPos, uOff;
 			uint32_t vbo;
 		} m_Cursor;
-		//files::BitmapFile m_CursorBitmap;
 
 		std::unique_ptr<Impl> m_Impl;
 		static InputManager *s_Instance;

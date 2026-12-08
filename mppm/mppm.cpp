@@ -95,7 +95,7 @@ namespace cee {
 		rng<int>::Init();
 
 		if (m_GfxBackend == platform::GfxContextType::PLATFORM_GFX_CONTEXT_NONE) {
-#if BUILD_PLATFORM_DRM
+#if CEE_PLATFORM_BUILD_DRM
 			m_GfxBackend = platform::GfxContextType::PLATFORM_GFX_CONTEXT_DRM;
 #else
 			m_GfxBackend = platform::GfxContextType::PLATFORM_GFX_CONTEXT_X11;
@@ -119,7 +119,7 @@ namespace cee {
 			throw core::InternalError("Failed to create graphics context");
 
 		if (m_I2CBackend == platform::I2CContextType::PLATFORM_I2C_CONTEXT_NONE) {
-#if BUILD_PLATFORM_I2C_HW
+#if CEE_PLATFORM_BUILD_I2C_HW
 			m_I2CBackend = platform::I2CContextType::PLATFORM_I2C_CONTEXT_HW;
 #else
 			m_I2CBackend = platform::I2CContextType::PLATFORM_I2C_CONTEXT_MOCK;
@@ -168,19 +168,21 @@ namespace cee {
 
 		if (gui::InitOpenGL(eglGetProcAddress) < 0)
 			throw core::InternalError("Failed to initialize GUI backend");
-		m_GUIApplication = std::make_unique<gui::Application>(m_Logger->GetDispatcher(), m_LogLevel);
+		m_GUIApplication = std::make_unique<gui::Application>(gui::GUI_OPENGL_ES, m_Logger->GetDispatcher(), m_LogLevel);
 
 		glEnable(GL_BLEND);
 		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 	}
 
 	MPPM::~MPPM() {
+		m_Logger->Info("Shutting down...");
 		m_GUIApplication.reset();
 		m_InputManager.reset();
 		vips_shutdown();
-		m_GfxContext->Shutdown();
+		m_GfxContext.reset();
 		m_I2CController.reset();
 		AssetManager::Shutdown();
+		m_Logger->Info("Application successfully shut down...");
 		m_Logger.reset();
 	}
 

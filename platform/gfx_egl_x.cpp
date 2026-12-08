@@ -62,7 +62,7 @@ namespace platform {
 	}
 
 	X11GraphicsContext::X11GraphicsContext(GfxContextType ctxType, log::DispatcherRef logDispatcher, log::Level logLevel)
-	 : GraphicsContext(ctxType, logDispatcher, logLevel), m_Display(nullptr), m_Window(0),
+	 : GraphicsContext(ctxType, "X11 Gfx", logDispatcher, logLevel), m_Display(nullptr), m_Window(0),
 	   m_Screen(0), m_WmDeleteAtom(0), m_HDPI(0.f), m_VDPI(0.f),
 	   m_PointerX(0.f), m_PointerY(0.f), m_EglDisplay(EGL_NO_DISPLAY),
 	   m_EglSurface(EGL_NO_SURFACE), m_EglContext(EGL_NO_CONTEXT) {
@@ -70,9 +70,11 @@ namespace platform {
 
 	X11GraphicsContext::~X11GraphicsContext()
 	{
+		m_Logger.Info("Shutting down graphics context");
 		if (m_Display) {
 			Shutdown();
 		}
+		m_Logger.Info("Successfully shut down graphics context");
 	}
 
 	void X11GraphicsContext::Init()

@@ -18,6 +18,11 @@ cmake_minimum_required(VERSION 4.0)
 
 project(MultiPPM LANGUAGES C CXX VERSION 1.0.0)
 
+option(CEE_PLATFORM_BUILD_DRM "build DRM graphics backend" ON)
+option(CEE_PLATFORM_BUILD_X11 "build X11 graphics backend" OFF)
+option(CEE_PLATFORM_BUILD_I2C_HW "build I2C hardware backend" ON)
+option(CEE_PLATFORM_BUILD_I2C_MOCK "build mock I2C backend" ON)
+
 option(CEE_BUILD_TESTS "Build tests" OFF)
 option(CEE_USE_ADDRESS_SANITIZER "Bulild with address sanitizer" OFF)
 
